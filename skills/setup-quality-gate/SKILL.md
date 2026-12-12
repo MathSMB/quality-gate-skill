@@ -1,0 +1,233 @@
+---
+name: setup-quality-gate
+description: Instala o quality gate com merge automático por risco num repositório do GitHub. Analisa o projeto, entrevista o usuário para adaptar ao contexto, monta a lista de risco e instala gate, catraca, robô de merge, hooks do agente e testes de autorização. Use quando pedirem para instalar, configurar ou atualizar o quality gate, o auto-merge ou a catraca num projeto.
+---
+
+# Instalar o quality gate num projeto
+
+Você vai instalar, neste repositório, um sistema que deixa o agente de IA escrever código e
+abrir PRs, o quality gate julgar, e um robô de merge (script, sem IA) fazer o merge conforme o
+risco. Só os PRs de alto risco esperam um humano.
+
+Os modelos de arquivo estão em `templates/`, ao lado deste SKILL.md. As referências estão em
+`references/`. Leia cada referência no passo que a cita, não antes.
+
+Fale com o usuário em português, de forma simples. Ele pode ser júnior: explique o porquê das
+decisões em uma frase quando ajudar.
+
+## Regras desta instalação
+
+- Não instale nada antes do passo 5. Os passos 1 a 4 só leem o projeto e conversam.
+- Toda pergunta que você puder responder lendo o projeto, responda sozinho e mostre a resposta
+  para o usuário confirmar. Pergunte só o que o código não diz.
+- Mudança em dependências (devDependencies novas) precisa de aprovação explícita do usuário.
+- Trabalhe numa branch `chore/quality-gate`. Nunca na branch principal.
+- Nunca faça merge do PR de instalação. Ele é de alto risco por definição; o usuário revisa.
+- Se `.claude/hooks/guard.mjs` já existir e estiver ativo, ele vai bloquear você. Nesse caso,
+  explique ao usuário e peça para ele rodar a reinstalação com o Claude Code iniciado sem os
+  hooks, ou aplicar os arquivos à mão. Não tente contornar o guard.
+
+## Passo 1. Pré-condições
+
+Rode e confira:
+
+```bash
+git rev-parse --is-inside-work-tree
+git remote -v
+gh auth status
+gh repo view --json nameWithOwner,defaultBranchRef,visibility,isPrivate
+git status --porcelain
+node --version
+```
+
+- Sem repositório git, sem remoto no GitHub ou sem `gh` autenticado: pare e diga o que falta.
+- Árvore com mudanças não commitadas: peça para o usuário commitar ou guardar antes.
+- Sem Node: os scripts do gate (`quality/*.mjs`) precisam de Node 18 ou mais novo. Avise.
+- Guarde: dono/nome do repositório, branch principal, se é privado.
+
+Descubra o plano do GitHub do dono (`gh api user --jq .plan.name`; para organização,
+`gh api orgs/<org> --jq .plan.name`). Se o repositório for privado e o plano for `free`, as
+regras de proteção de branch não são aplicadas pelo GitHub. Isso não impede a instalação: a trava
+fica nos hooks e no robô de merge. Explique isso ao usuário em duas frases.
+
+Se `quality/gate.config.json` já existir, o gate já está instalado: siga o modo
+**Atualização** no fim deste arquivo.
+
+## Passo 2. Analisar o projeto
+
+Sem perguntar nada ainda, descubra:
+
+1. **Stack e gerenciador:** `package.json` (npm, pnpm, yarn), `pom.xml` ou `build.gradle`
+   (Java/Kotlin), `pyproject.toml` ou `requirements.txt` (Python), outros.
+2. **Comandos existentes:** scripts de teste, lint, tipagem e build no `package.json` (ou
+   equivalentes). Rode-os uma vez para ver se funcionam e quanto tempo levam.
+3. **Testes:** framework (Jest, Vitest, JUnit, pytest), onde ficam, quantos existem, se há
+   cobertura configurada. Rode a suíte e anote o resultado.
+4. **Estrutura:** liste as pastas até 3 níveis (`git ls-files | cut -d/ -f1-3 | sort -u`).
+   Identifique as pastas de código-fonte.
+5. **Áreas sensíveis prováveis:** procure por nomes e conteúdo ligados a autenticação, permissão,
+   pagamento, dinheiro, dados pessoais (cpf, email, telefone, endereço, saúde), migrações de
+   banco, infraestrutura, variáveis de ambiente. Use `git grep -il` com termos como
+   `password|senha|token|jwt|auth|role|permiss|cpf|payment|pagamento|valor|preco|price|migration`.
+6. **API:** framework web (Express, Fastify, NestJS, Spring, FastAPI...), onde as rotas são
+   declaradas e como a autenticação é aplicada.
+7. **CI existente:** arquivos em `.github/workflows/`. Não apague nada; o gate é adicionado ao lado.
+8. **Tamanho:** número de arquivos de código e os maiores arquivos (`wc -l`).
+
+Mostre ao usuário um resumo curto do que encontrou (stack, comandos, testes, pastas, áreas
+sensíveis prováveis), em no máximo 15 linhas.
+
+## Passo 3. Entrevista
+
+Leia `references/perguntas.md` e faça as perguntas que a análise não respondeu.
+
+- Use a ferramenta de perguntas com opções, se existir (por exemplo AskUserQuestion), em rodadas
+  de até 4 perguntas. Sem ela, pergunte em texto, numerado.
+- Sempre traga uma proposta pronta em cada pergunta ("Proponho X porque Y. Confirma?").
+- Faça no máximo 3 rodadas. O que ficar em aberto, decida pelo lado mais seguro e registre no
+  relatório final.
+
+## Passo 4. Proposta e aprovação
+
+Leia `references/riscos.md` e monte:
+
+1. **A lista de risco** (`quality/risk-paths.json`): tabela com pasta, nível e motivo de uma
+   linha. Inclua sempre os caminhos do próprio gate em alto risco (já estão no modelo).
+2. **Os parâmetros do gate:** branch principal, pastas de código, extensões, limite de linhas por
+   arquivo, mínimo de cobertura das linhas novas, mínimo de mutantes mortos, rotas públicas.
+3. **O plano de instalação:** a lista de arquivos que serão criados ou alterados e as
+   dependências de desenvolvimento que serão adicionadas (com o motivo de cada uma).
+
+Mostre tudo e espere o usuário aprovar ou ajustar. Não siga sem aprovação.
+
+Valores padrão, se o usuário não tiver preferência:
+
+| Parâmetro | Padrão | Por quê |
+| --- | --- | --- |
+| Limite de linhas por arquivo | 400 | Acima disso o arquivo fica difícil de revisar e de testar |
+| Cobertura das linhas novas | 80% | Código novo chega testado sem exigir 100% |
+| Mínimo de mutantes mortos | 60% | Barra teste que não verifica nada sem travar o começo |
+| Limite de linhas do PR para baixo risco | 300 | PR grande demais deixa de ser "baixo risco" |
+
+## Passo 5. Instalar
+
+Crie a branch: `git checkout -b chore/quality-gate`.
+
+Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, e adapte:
+
+| Modelo | Destino | O que adaptar |
+| --- | --- | --- |
+| `.github/workflows/quality-gate.yml` | igual | Placeholders; comandos da stack (veja `references/stacks.md`) |
+| `.github/workflows/auto-merge.yml` | igual | Nada, além de conferir o nome do workflow do gate |
+| `.github/workflows/amostragem-semanal.yml` | igual | Nada |
+| `quality/gate.config.json` | igual | Branch, pastas de código, extensões, limite de linhas |
+| `quality/collect-metrics.mjs` | igual | Em stack não Node, reescreva lendo os relatórios da stack |
+| `quality/ratchet.mjs` | igual | Nada |
+| `quality/risk.mjs` | igual | Nada |
+| `quality/risk-paths.json` | igual | A lista aprovada no passo 4 |
+| `.claude/settings.json` | igual | Se já existir, mescle: mantenha o que havia e acrescente `permissions.deny` e o hook |
+| `.claude/hooks/guard.mjs` | igual | Se houver caminhos protegidos extras, crie `quality/protected-paths.json` com eles |
+| `CLAUDE.quality.md` | anexar ao fim do `CLAUDE.md` | Se não houver `CLAUDE.md`, crie com este conteúdo |
+| `REVIEW.md` | igual | Regras específicas que surgiram na entrevista |
+| `stryker.config.json` | igual (só Node) | Test runner e limite de mutação |
+| `tests/authz/rotas-protegidas.test.ts` | igual, na pasta de testes do projeto | Framework, importação do app, rotas públicas |
+| `tests/regression/README.md` | igual | Nada |
+
+Copie também a skill `babysit-pr` para `.claude/skills/babysit-pr/` se ela ainda não estiver no
+projeto (ela vem no mesmo pacote: `npx skills add <repo-das-skills> --skill babysit-pr`).
+
+Placeholders a substituir (procure por `__` depois de copiar; nenhum pode sobrar):
+
+| Placeholder | Exemplo |
+| --- | --- |
+| `__DEFAULT_BRANCH__` | `main` |
+| `__NODE_VERSION__` | `22` |
+| `__TYPECHECK_CMD__` | `npx tsc --noEmit` |
+| `__LINT_REPORT_CMD__` | `npx eslint . -f json -o reports/eslint.json` |
+| `__TEST_COVERAGE_CMD__` | `npx jest --coverage --coverageReporters=json-summary --coverageReporters=cobertura --coverageReporters=text` |
+| `__SRC_DIRS__` | `src` |
+| `__DIFF_COVERAGE_MIN__` | `80` |
+| `__MUTATE_REGEX__` | `^src/.*\.(ts|tsx|js)$` |
+| `__SEMGREP_CONFIGS__` | `--config p/typescript --config p/javascript --config p/nodejs` |
+| `__STRYKER_TEST_RUNNER__` | `jest` |
+| `__MUTATION_BREAK__` | `60` |
+| `__ALTO_RISCO_DO_PROJETO__` etc. | Itens da lista aprovada (remova o placeholder da lista) |
+| `__APP_IMPORT_PATH__`, `__ROTAS_PUBLICAS__` | `../../src/app`, `'GET /health', 'POST /login'` |
+| `__REGRAS_DO_PROJETO__` | Regras da entrevista, ou remova a seção |
+
+Projeto sem TypeScript: troque o passo de tipagem por `echo "sem tipagem"` e avise que vale a pena
+adotar. Projeto sem API: não instale o teste de autorização.
+
+Dependências de desenvolvimento (Node), só depois da aprovação do passo 4:
+`@stryker-mutator/core` e o runner do framework de testes (`@stryker-mutator/jest-runner` ou
+`@stryker-mutator/vitest-runner`), `supertest` e `@types/supertest` se houver teste de
+autorização, `@playwright/test` só se o usuário quiser começar os testes end-to-end agora.
+Em outras stacks, veja `references/stacks.md`.
+
+## Passo 6. Rodar tudo localmente
+
+Antes de abrir o PR, prove que funciona:
+
+1. Rode o comando de lint em modo relatório, os testes com cobertura e o jscpd (ou os equivalentes
+   da stack), como o workflow faz.
+2. `node quality/collect-metrics.mjs` e confira se `reports/metrics.json` tem todas as métricas.
+3. `node quality/ratchet.mjs --init` para criar o baseline. Mostre os números ao usuário: eles são
+   o ponto de partida, e o gate só deixa melhorar a partir daqui.
+4. `node quality/ratchet.mjs` deve passar (nada piorou em relação a si mesmo).
+5. Teste o `risk.mjs` com três exemplos da lista aprovada:
+   `printf 'modified\tsrc/auth/login.ts\n' | node quality/risk.mjs 10` deve dar `alto`, e assim por
+   diante para médio e baixo.
+6. Teste o guard:
+   `echo '{"tool_name":"Bash","tool_input":{"command":"gh pr merge 1"}}' | node .claude/hooks/guard.mjs; echo $?`
+   deve imprimir a mensagem de bloqueio e `2`. Teste também um `Edit` em `.github/x.yml` (bloqueia)
+   e um `Write` de arquivo novo em `tests/regression/` (libera).
+7. Rode o teste de autorização. Se ele falhar porque uma rota está realmente aberta, isso é um
+   achado de segurança: mostre ao usuário antes de seguir.
+
+Não adicione `reports/` nem `coverage/` ao commit; inclua no `.gitignore` se faltar.
+
+## Passo 7. Labels e PR
+
+```bash
+gh label create risco-alto --color B60205 --description "Mexe em área sensível; merge humano" --force
+gh label create risco-medio --color FBCA04 --description "Mergeado pelo robô; entra na amostragem" --force
+gh label create precisa-humano --color 5319E7 --description "O agente parou; precisa de decisão humana" --force
+gh label create bug --color D73A4A --description "Correção de bug; exige teste de regressão" --force
+```
+
+Faça commits pequenos e em português, no padrão Conventional Commits (por exemplo
+`ci(quality-gate): adiciona workflow do gate`), siga as regras de commit que o projeto já tiver,
+faça push da branch e abra o PR com `gh pr create`. No corpo do PR: o que foi instalado, o
+baseline inicial, a lista de risco e o checklist pós-instalação do passo 8.
+
+Este PR mexe em `.github/` e `quality/`, então é de alto risco: o robô não faz merge dele (e, na
+primeira instalação, o robô nem existe ainda na branch principal). O usuário revisa e faz o merge.
+
+## Passo 8. Depois do merge (entregue como checklist ao usuário)
+
+1. Em Settings › General, ligar "Automatically delete head branches".
+2. Em Settings › Actions › General › Workflow permissions, conferir que os workflows podem
+   escrever (o robô de merge precisa de `contents: write` e `pull-requests: write`).
+3. Reiniciar o Claude Code no projeto e aprovar os hooks novos (comando `/hooks`), senão o guard
+   não fica ativo.
+4. Rodar os PRs de teste de `references/testes-do-gate.md` e confirmar que cada um é barrado.
+5. Se o plano do GitHub for pago, ou quando passar a ser: criar uma conta bot para o agente,
+   ligar o ruleset da branch principal com o check `quality-gate` obrigatório e criar o
+   `.github/CODEOWNERS` com os caminhos de alto risco.
+6. Toda segunda, olhar a issue de amostragem e revisar os PRs sorteados.
+
+## Passo 9. Relatório final
+
+Termine com um resumo curto: o que foi instalado, o baseline inicial, a lista de risco, as
+decisões tomadas por padrão (o que o usuário não respondeu), achados de segurança do teste de
+autorização, o link do PR e o checklist do passo 8.
+
+## Modo atualização
+
+Se o gate já estiver instalado:
+
+1. Compare cada arquivo instalado com o modelo atual em `templates/` (`diff`).
+2. Mostre ao usuário o que mudou nos modelos e pergunte o que aplicar.
+3. Nunca sobrescreva `quality/baseline.json`, `quality/risk-paths.json`, `REVIEW.md` nem o bloco
+   do `CLAUDE.md` sem confirmação: eles têm decisões do projeto.
+4. Abra um PR `chore/quality-gate-atualizacao` com as mudanças aprovadas.

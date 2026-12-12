@@ -1,0 +1,7 @@
+{
+  "defaultBranch": "main",
+  "srcDirs": ["src"],
+  "extensions": [".ts", ".tsx", ".js", ".jsx"],
+  "maxLines": 400,
+  "higherIsBetter": ["coveragePct"]
+}
