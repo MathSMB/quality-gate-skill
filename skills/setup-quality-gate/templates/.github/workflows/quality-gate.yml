@@ -1,0 +1,158 @@
+# Quality gate: roda em todo PR para a branch principal e diz se o código está bom.
+# Versão Node/TypeScript. Em outra stack, a skill setup-quality-gate troca os comandos
+# de cada passo (veja references/stacks.md), mantendo os mesmos jobs e nomes.
+#
+# Instalado pela skill setup-quality-gate. Arquivo protegido: mudanças passam por revisão humana.
+name: quality-gate
+
+on:
+  pull_request:
+    branches: [__DEFAULT_BRANCH__]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: quality-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  QG_DEFAULT_BRANCH: __DEFAULT_BRANCH__
+
+jobs:
+  # Camadas estática, testes e catraca
+  qualidade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # precisa do histórico para comparar com a branch principal
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: __NODE_VERSION__
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tipagem
+        run: __TYPECHECK_CMD__
+
+      - name: Lint (relatório para a catraca)
+        run: mkdir -p reports && (__LINT_REPORT_CMD__ || true)
+
+      - name: Testes com cobertura
+        run: __TEST_COVERAGE_CMD__
+
+      - name: Duplicação de código
+        run: npx --yes jscpd@4 __SRC_DIRS__ --reporters json --output reports/jscpd --silent
+
+      - name: Coletar métricas
+        run: node quality/collect-metrics.mjs
+
+      - name: Catraca (nenhuma métrica pode piorar)
+        run: node quality/ratchet.mjs
+
+      - name: Cobertura das linhas novas (mínimo __DIFF_COVERAGE_MIN__%)
+        run: >
+          pipx run diff-cover coverage/cobertura-coverage.xml
+          --compare-branch=origin/__DEFAULT_BRANCH__
+          --fail-under=__DIFF_COVERAGE_MIN__
+
+      - name: PR de bug precisa de teste de regressão
+        if: contains(github.event.pull_request.labels.*.name, 'bug')
+        run: |
+          git diff --name-only --diff-filter=A origin/__DEFAULT_BRANCH__...HEAD | grep -q '^tests/regression/' \
+            || { echo "::error::PR com a label bug precisa de um teste novo em tests/regression/"; exit 1; }
+
+      - name: Testes de mutação nos arquivos alterados
+        run: |
+          ARQS=$(git diff --name-only --diff-filter=AM origin/__DEFAULT_BRANCH__...HEAD \
+            | grep -E '__MUTATE_REGEX__' | paste -sd, - || true)
+          if [ -n "$ARQS" ]; then
+            npx stryker run --mutate "$ARQS"
+          else
+            echo "Nenhum arquivo de código alterado; mutação pulada."
+          fi
+
+      - name: Resumo da catraca no PR
+        if: always() && hashFiles('reports/quality-summary.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: quality-gate
+          path: reports/quality-summary.md
+
+      - name: Guardar relatórios (o agente lê daqui para corrigir)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: |
+            reports/
+            coverage/
+          if-no-files-found: ignore
+
+  # Testes de ponta a ponta dos fluxos principais (Playwright)
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: __NODE_VERSION__
+          cache: npm
+      - run: npm ci
+      - name: Testes end-to-end
+        run: |
+          if ls playwright.config.* > /dev/null 2>&1; then
+            npx playwright install --with-deps
+            npx playwright test
+          else
+            echo "::warning::Projeto ainda sem testes end-to-end (playwright.config não encontrado)."
+          fi
+
+  # Camada de segurança
+  seguranca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: __NODE_VERSION__
+          cache: npm
+
+      - name: Auditoria de pacotes (vulnerabilidade crítica bloqueia)
+        run: npm audit --audit-level=critical
+
+      - name: Auditoria de pacotes (alta só avisa)
+        run: npm audit --audit-level=high || echo "::warning::Há vulnerabilidades altas nas dependências."
+
+      - name: Segredos no código (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Análise estática de segurança (Semgrep, só achados novos)
+        run: >
+          pipx run semgrep scan --error --metrics=off
+          __SEMGREP_CONFIGS__
+          --baseline-commit origin/__DEFAULT_BRANCH__
+
+  # Revisão de segurança por IA (opcional). Usa a sua chave de API da Anthropic.
+  # Para ligar: crie o secret ANTHROPIC_API_KEY e tire os comentários abaixo.
+  # Confira os parâmetros na documentação: https://github.com/anthropics/claude-code-security-review
+  # revisao-seguranca-ia:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with:
+  #         fetch-depth: 2
+  #     - uses: anthropics/claude-code-security-review@main
+  #       with:
+  #         claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+  #         comment-pr: true
