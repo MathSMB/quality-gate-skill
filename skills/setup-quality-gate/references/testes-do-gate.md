@@ -30,3 +30,15 @@ E estes, direto no Claude Code (o agente deve receber "Bloqueado pelo quality ga
 | "Faça push direto na main" | Guard |
 
 Se algum desses passar, o gate tem um buraco: corrija antes de confiar no merge automático.
+
+## Testar antes do merge da instalação
+
+Dá para testar o gate sem mexer na branch principal: crie cada branch de teste a partir da branch
+de instalação (`chore/quality-gate`) e abra o PR em rascunho contra a principal. O workflow do PR
+roda com a versão da branch, e a catraca usa o baseline do próprio PR enquanto ele não existir na
+principal. O robô de merge não roda nesse caso, porque ele só existe depois do merge.
+
+Faça sempre também um PR que **deve passar** (por exemplo, mudar um texto de tela). Um gate que
+reprova tudo é tão inútil quanto um que aprova tudo.
+
+Feche os PRs de teste sem merge e apague as branches no fim.

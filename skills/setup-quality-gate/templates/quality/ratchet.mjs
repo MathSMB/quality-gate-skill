@@ -41,7 +41,22 @@ function lerBaseline() {
   } catch {
     // Primeira instalação: o baseline ainda não existe na branch principal.
     if (!existsSync(BASELINE)) {
-      console.error('Nenhum baseline encontrado. Rode: node quality/ratchet.mjs --init');
+      // Sem baseline em lugar nenhum: mostra as métricas medidas para virarem o baseline.
+      const tabela = [
+        '## Quality Gate: catraca sem baseline',
+        '',
+        'Ainda não existe `quality/baseline.json`. Estas são as métricas medidas agora;',
+        'para criar o baseline, rode `node quality/ratchet.mjs --init` com os mesmos relatórios',
+        'ou copie estes números para o arquivo.',
+        '',
+        '```json',
+        JSON.stringify(atual, null, 2),
+        '```',
+      ].join('\n');
+      mkdirSync('reports', { recursive: true });
+      writeFileSync('reports/quality-summary.md', tabela + '\n');
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, tabela + '\n');
+      console.error(tabela);
       process.exit(1);
     }
     return {

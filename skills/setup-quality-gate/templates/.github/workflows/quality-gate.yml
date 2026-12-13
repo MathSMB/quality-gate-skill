@@ -2,6 +2,9 @@
 # Versão Node/TypeScript. Em outra stack, a skill setup-quality-gate troca os comandos
 # de cada passo (veja references/stacks.md), mantendo os mesmos jobs e nomes.
 #
+# As checagens rodam todas, mesmo quando uma anterior falha (if: !cancelled()), para quem
+# corrige ver todos os problemas de uma vez. O job continua vermelho se qualquer uma falhar.
+#
 # Instalado pela skill setup-quality-gate. Arquivo protegido: mudanças passam por revisão humana.
 name: quality-gate
 
@@ -35,39 +38,49 @@ jobs:
           node-version: __NODE_VERSION__
           cache: npm
 
-      - run: npm ci
+      - name: Instalar dependências
+        id: deps
+        run: npm ci
 
       - name: Tipagem
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: __TYPECHECK_CMD__
 
       - name: Lint (relatório para a catraca)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: mkdir -p reports && (__LINT_REPORT_CMD__ || true)
 
       - name: Testes com cobertura
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: __TEST_COVERAGE_CMD__
 
       - name: Duplicação de código
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npx --yes jscpd@4 __SRC_DIRS__ --reporters json --output reports/jscpd --silent
 
       - name: Coletar métricas
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node quality/collect-metrics.mjs
 
       - name: Catraca (nenhuma métrica pode piorar)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: node quality/ratchet.mjs
 
       - name: Cobertura das linhas novas (mínimo __DIFF_COVERAGE_MIN__%)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: >
           pipx run diff-cover coverage/cobertura-coverage.xml
           --compare-branch=origin/__DEFAULT_BRANCH__
           --fail-under=__DIFF_COVERAGE_MIN__
 
       - name: PR de bug precisa de teste de regressão
-        if: contains(github.event.pull_request.labels.*.name, 'bug')
+        if: ${{ !cancelled() && contains(github.event.pull_request.labels.*.name, 'bug') }}
         run: |
-          git diff --name-only --diff-filter=A origin/__DEFAULT_BRANCH__...HEAD | grep -q '^tests/regression/' \
-            || { echo "::error::PR com a label bug precisa de um teste novo em tests/regression/"; exit 1; }
+          git diff --name-only --diff-filter=A origin/__DEFAULT_BRANCH__...HEAD | grep -qE '(^|/)regression/.*\.(test|spec)\.[jt]sx?$' \
+            || { echo "::error::PR com a label bug precisa de um teste novo (*.test.*) numa pasta regression/"; exit 1; }
 
       - name: Testes de mutação nos arquivos alterados
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: |
           ARQS=$(git diff --name-only --diff-filter=AM origin/__DEFAULT_BRANCH__...HEAD \
             | grep -E '__MUTATE_REGEX__' | paste -sd, - || true)

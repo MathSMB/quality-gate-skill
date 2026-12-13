@@ -187,7 +187,7 @@ erros de lint não trava: o gate só exige que não vire 501.
 
 | Arquivo | Papel |
 | --- | --- |
-| `quality/gate.config.json` | Configuração: branch principal, pastas de código, extensões, limite de linhas por arquivo, quais métricas são "quanto maior, melhor" |
+| `quality/gate.config.json` | Configuração: branch principal, pastas de código, extensões, limite de linhas por arquivo, quais métricas são "quanto maior, melhor" e onde estão os relatórios (em monorepo, um por pacote) |
 | `quality/collect-metrics.mjs` | Lê os relatórios das ferramentas e gera `reports/metrics.json` |
 | `quality/ratchet.mjs` | Compara as métricas com o baseline e falha se algo piorou |
 | `quality/baseline.json` | Os valores congelados |
@@ -216,6 +216,11 @@ ele usa o arquivo do próprio PR, e avisa isso no resumo.
 
 **Detalhes:**
 - Tolerância de 0,01 para não falhar por arredondamento de porcentagem.
+- Em monorepo, o coletor soma as violações de lint de todos os relatórios e junta a cobertura de
+  todos os pacotes (linhas cobertas sobre linhas totais).
+- Sem baseline em lugar nenhum, a catraca reprova e mostra as métricas medidas, no comentário do
+  PR, para virarem o baseline. Foi assim que o baseline do PDF Aberto foi criado: a partir do
+  primeiro CI.
 - Métrica que deveria existir e não foi coletada conta como piora. Isso evita que um relatório
   quebrado deixe o PR passar sem checagem.
 
@@ -230,7 +235,7 @@ gate; escrever é o agente (e você, nos testes de ponta a ponta).
 | --- | --- | --- | --- |
 | Cobertura das linhas novas ≥ 80% | Código novo sem teste reprova | diff-cover | Passo no `quality-gate.yml` |
 | PR com label `bug` precisa de teste novo em `tests/regression/` | Todo bug corrigido vira teste | `git diff` | Passo no `quality-gate.yml` |
-| Mutação nos arquivos alterados | Teste que não confere nada reprova | Stryker (`stryker.config.json`) | Passo no `quality-gate.yml` |
+| Mutação nos arquivos alterados | Teste que não confere nada reprova | Stryker (`stryker.config.mjs`) | Passo no `quality-gate.yml` |
 | Toda rota exige login | Rota esquecida sem proteção reprova | Teste em `tests/authz/` | Roda junto com os testes |
 | Fluxos principais de ponta a ponta | Quebra do que importa para o usuário reprova | Playwright | Job `e2e` |
 
@@ -238,10 +243,15 @@ gate; escrever é o agente (e você, nos testes de ponta a ponta).
 projeto inteiro travaria tudo. Exigir 80% só das linhas que o PR alterou faz todo código novo
 chegar testado, e a cobertura total sobe sozinha com o tempo.
 
+**Todas as checagens rodam, mesmo quando uma falha.** O job continua vermelho, mas quem corrige
+(o agente ou você) vê todos os problemas na mesma rodada, em vez de descobrir um por vez.
+
 **Teste de mutação, explicado:** a ferramenta faz pequenas mudanças no seu código (troca `>` por
 `>=`, `+` por `-`, apaga uma linha) e roda os testes. Se os testes continuam passando com o código
 estragado, eles não estavam verificando nada. Esse "mutante sobrevivente" vira reprovação. Para não
 deixar o CI lento, roda só nos arquivos alterados no PR. O mínimo padrão é 60% de mutantes mortos.
+A configuração é um `stryker.config.mjs` que aponta o caminho do plugin do test runner: com pnpm,
+o Stryker não encontra o plugin sozinho.
 
 **Teste de autorização:** o modelo (`tests/authz/rotas-protegidas.test.ts`) lista todas as rotas da
 API e chama cada uma sem token, esperando 401 ou 403. A única forma de uma rota ficar aberta é estar
@@ -275,6 +285,12 @@ projeto antigo cheio de achados, o PR só reprova pelo que ele introduziu. É a 
 
 **Se o Gitleaks achar um segredo:** tirar do código não basta, porque ele continua no histórico do
 git. Troque a credencial vazada (gere uma chave nova) e só depois corrija o PR.
+
+**Checagem da promessa do produto:** quando o produto tem uma regra que o código nunca pode
+quebrar, a skill cria uma checagem própria em `quality/`. No PDF Aberto, que promete que nenhum
+arquivo sai do navegador, o `check-privacy.mjs` reprova qualquer `fetch`, `XMLHttpRequest`,
+`WebSocket` ou `sendBeacon` no código de produção. Como montar outras está em
+`skills/setup-quality-gate/references/checagens-do-produto.md`.
 
 **Revisão de segurança por IA:** vem comentada no workflow. Para ligar, crie o secret
 `ANTHROPIC_API_KEY` no repositório e tire os comentários. Comece só comentando no PR e, quando
@@ -409,8 +425,10 @@ agente obedecer instruções.
 
 O `settings.json` também tem regras `permissions.deny` com o mesmo objetivo, como segunda camada.
 
-**Caminhos extras:** para proteger mais caminhos num projeto, crie `quality/protected-paths.json`
-com uma lista (por exemplo `["src/financeiro/"]`). O guard soma à lista padrão.
+**Ajustes por projeto:** ficam em `quality/guard.config.json`, com duas listas: `protegidosExtras`
+(caminhos a mais que o agente não pode editar, como configs do projeto e a pasta de e2e) e
+`apenasAdicao` (pastas onde o agente só pode criar arquivo novo, como as de regressão de cada
+pacote). O guard soma essas listas às padrão.
 
 **Windows:** o guard normaliza caminhos do Windows (`C:\...`) e do Git Bash (`/c/...`) antes de
 comparar.
@@ -506,7 +524,7 @@ encontrou.
 | --- | --- |
 | Mudar o nível de uma pasta | PR alterando `quality/risk-paths.json` (alto risco: você aprova) |
 | Registrar uma melhoria nas métricas | `node quality/ratchet.mjs --update` num PR depois da refatoração |
-| Proteger mais um caminho do agente | `quality/protected-paths.json` e a mesma pasta em `alto` no `risk-paths.json` |
+| Proteger mais um caminho do agente | `protegidosExtras` em `quality/guard.config.json` e a mesma pasta em `alto` no `risk-paths.json` |
 | Tornar uma rota pública | Editar `ROTAS_PUBLICAS` no teste de autorização, você mesmo |
 | Trazer melhorias desta skill | `npx skills update` e `/setup-quality-gate` (modo atualização) |
 | Melhorar a skill para todos os projetos | PR neste repositório |
@@ -552,11 +570,30 @@ encontrou.
 - Amostragem semanal, com um `gh` simulado: sorteio de 1 em cada 5 e semana sem PRs.
 - Sintaxe dos scripts e dos três workflows (YAML válido).
 
-**Ainda não testado de ponta a ponta:**
-- Os workflows rodando de verdade no GitHub Actions (só dá para testar num projeto real).
-- O guard dentro do Claude Code no Windows.
-- O teste de autorização num app real (o modelo é Express 4 e pode precisar de ajuste).
-- A skill `setup-quality-gate` completa num projeto.
+**Testado num projeto real (PDF Aberto, monorepo pnpm com Next.js e Vitest), no GitHub Actions:**
 
-Recomendação: instalar primeiro num projeto pequeno e rodar os PRs de
-`skills/setup-quality-gate/references/testes-do-gate.md` antes de confiar no merge automático.
+| PR | Esperado | Resultado |
+| --- | --- | --- |
+| Instalação do gate | Verde | Verde nos três jobs, depois de duas correções (abaixo) |
+| Chamada de rede no código | Barrado | Barrado pela checagem de privacidade |
+| Função nova sem teste | Barrado | Barrado pela catraca (cobertura 91,78% → 89,73%) e pela cobertura das linhas novas (0%) |
+| Correção com label `bug` sem teste de regressão | Barrado | Barrado pela regra de regressão |
+| Texto de tela alterado | Verde | Verde nos três jobs; classificado como baixo risco |
+
+O teste real achou e corrigiu: o Stryker não encontrava o plugin do Vitest com pnpm (agora a config
+aponta o caminho); a exportação anônima na config do Stryker gerava aviso de lint (a própria catraca
+barrou); a regra de regressão aceitava qualquer arquivo na pasta, até um README (agora exige arquivo
+de teste); e as checagens paravam na primeira falha (agora rodam todas). Também entraram: relatórios
+configuráveis para monorepo, baseline a partir do primeiro CI e o `guard.config.json`.
+
+**Ainda não testado de ponta a ponta:**
+- O robô de merge e a amostragem rodando de verdade (só passam a existir depois do merge da
+  instalação na branch principal).
+- O guard dentro do Claude Code no Windows.
+- O teste de autorização num app real com API (o PDF Aberto não tem API).
+- O fluxo completo da skill pelo `npx skills add` (a instalação no PDF Aberto foi feita seguindo o
+  roteiro da skill, sem o instalador).
+
+Recomendação: depois do merge da instalação num projeto, rode os PRs de
+`skills/setup-quality-gate/references/testes-do-gate.md`, incluindo um que deve passar, antes de
+confiar no merge automático.
