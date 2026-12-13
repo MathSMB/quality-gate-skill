@@ -33,6 +33,9 @@ decidir o risco: é a lista que decide, sempre do mesmo jeito.
   `src/utils/calculos.ts`, essa pasta é alto. Para descobrir, procure quem importa cada pasta
   sensível (`git grep -l "from '.*utils/calculos"`).
 - **Item que termina com `/` casa com a pasta inteira**; os outros casam com o caminho exato.
+- **A ordem é por nível, não por especificidade.** O classificador testa alto, depois médio, depois
+  baixo. Se `src/app/` está em médio, `src/app/globals.css` em baixo nunca vai casar. Para um
+  arquivo ficar abaixo da pasta dele, a pasta não pode estar num nível mais alto.
 - **Seja específico.** `src/` inteiro como médio esconde as áreas realmente sensíveis.
 - **Os caminhos do próprio gate ficam sempre em alto**: `.github/`, `.claude/`, `quality/`,
   testes protegidos, arquivos de dependência, configs de lint e de mutação, `CLAUDE.md`,

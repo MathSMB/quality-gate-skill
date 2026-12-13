@@ -84,6 +84,9 @@ Leia `references/perguntas.md` e faça as perguntas que a análise não responde
 - Use a ferramenta de perguntas com opções, se existir (por exemplo AskUserQuestion), em rodadas
   de até 4 perguntas. Sem ela, pergunte em texto, numerado.
 - Sempre traga uma proposta pronta em cada pergunta ("Proponho X porque Y. Confirma?").
+- Pergunte sempre se o produto tem uma **promessa que o código nunca pode quebrar** (por exemplo,
+"nenhum arquivo sai do navegador", "nenhum valor é arredondado"). Se tiver, vire uma checagem
+automática do gate: veja `references/checagens-do-produto.md`.
 - Faça no máximo 3 rodadas. O que ficar em aberto, decida pelo lado mais seguro e registre no
   relatório final.
 
@@ -120,16 +123,17 @@ Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, 
 | `.github/workflows/quality-gate.yml` | igual | Placeholders; comandos da stack (veja `references/stacks.md`) |
 | `.github/workflows/auto-merge.yml` | igual | Nada, além de conferir o nome do workflow do gate |
 | `.github/workflows/amostragem-semanal.yml` | igual | Nada |
-| `quality/gate.config.json` | igual | Branch, pastas de código, extensões, limite de linhas |
+| `quality/gate.config.json` | igual | Branch, pastas de código, extensões, limite de linhas e caminhos dos relatórios (`reports`; em monorepo, um relatório por pacote) |
+| `quality/guard.config.json` | igual | Caminhos protegidos extras (configs do projeto, pastas de e2e) e pastas de "só adição" (regressão) |
 | `quality/collect-metrics.mjs` | igual | Em stack não Node, reescreva lendo os relatórios da stack |
 | `quality/ratchet.mjs` | igual | Nada |
 | `quality/risk.mjs` | igual | Nada |
 | `quality/risk-paths.json` | igual | A lista aprovada no passo 4 |
 | `.claude/settings.json` | igual | Se já existir, mescle: mantenha o que havia e acrescente `permissions.deny` e o hook |
-| `.claude/hooks/guard.mjs` | igual | Se houver caminhos protegidos extras, crie `quality/protected-paths.json` com eles |
+| `.claude/hooks/guard.mjs` | igual | Nada: os ajustes do projeto vão no `quality/guard.config.json` |
 | `CLAUDE.quality.md` | anexar ao fim do `CLAUDE.md` | Se não houver `CLAUDE.md`, crie com este conteúdo |
 | `REVIEW.md` | igual | Regras específicas que surgiram na entrevista |
-| `stryker.config.json` | igual (só Node) | Test runner e limite de mutação |
+| `stryker.config.mjs` | igual, em cada pacote que tiver lógica (só Node) | Test runner e limite de mutação |
 | `tests/authz/rotas-protegidas.test.ts` | igual, na pasta de testes do projeto | Framework, importação do app, rotas públicas |
 | `tests/regression/README.md` | igual | Nada |
 
@@ -158,6 +162,20 @@ Placeholders a substituir (procure por `__` depois de copiar; nenhum pode sobrar
 Projeto sem TypeScript: troque o passo de tipagem por `echo "sem tipagem"` e avise que vale a pena
 adotar. Projeto sem API: não instale o teste de autorização.
 
+**Monorepo (pnpm, workspaces):** um relatório de lint e de cobertura por pacote, listados em
+`reports` do `gate.config.json`; mutação rodando dentro de cada pacote; testes de regressão numa
+pasta `regression/` por pacote, listadas em `apenasAdicao`. Veja `references/stacks.md`.
+
+**Cobertura de unidade só onde há lógica:** telas e código que só roda no navegador (workers,
+clientes de worker) costumam ser cobertos pelos testes de ponta a ponta. Deixe-os fora do
+`coverage.include` dos testes de unidade, senão a cobertura das linhas novas trava todo PR de tela.
+
+**Ferramentas do gate só no CI (opção):** em vez de adicionar `@vitest/coverage-v8`, Stryker e
+afins ao `package.json`, o workflow pode instalá-los no próprio CI (`pnpm add -D` depois do
+`install`), sem mudar o projeto nem o lockfile. Use quando o usuário preferir não mexer nas
+dependências, ou quando você não conseguir atualizar o lockfile localmente. Fixe a versão do
+provedor de cobertura na mesma versão do test runner.
+
 Dependências de desenvolvimento (Node), só depois da aprovação do passo 4:
 `@stryker-mutator/core` e o runner do framework de testes (`@stryker-mutator/jest-runner` ou
 `@stryker-mutator/vitest-runner`), `supertest` e `@types/supertest` se houver teste de
@@ -171,7 +189,10 @@ Antes de abrir o PR, prove que funciona:
 1. Rode o comando de lint em modo relatório, os testes com cobertura e o jscpd (ou os equivalentes
    da stack), como o workflow faz.
 2. `node quality/collect-metrics.mjs` e confira se `reports/metrics.json` tem todas as métricas.
-3. `node quality/ratchet.mjs --init` para criar o baseline. Mostre os números ao usuário: eles são
+3. `node quality/ratchet.mjs --init` para criar o baseline. Se não der para instalar as
+   dependências localmente (sem acesso ao registro de pacotes, por exemplo), abra o PR sem
+   baseline: a catraca reprova mostrando as métricas medidas no CI, no comentário do PR. Crie o
+   `quality/baseline.json` com esses números num commit seguinte. Mostre os números ao usuário: eles são
    o ponto de partida, e o gate só deixa melhorar a partir daqui.
 4. `node quality/ratchet.mjs` deve passar (nada piorou em relação a si mesmo).
 5. Teste o `risk.mjs` com três exemplos da lista aprovada:

@@ -28,6 +28,22 @@ Vitest. Elas entram na contagem da catraca.
 
 Com pnpm ou yarn, troque `npm ci` e `cache: npm` pelos equivalentes.
 
+## Monorepo pnpm (testado no projeto PDF Aberto: Next.js + pacote de lógica, Vitest)
+
+| Ponto | Como fazer |
+| --- | --- |
+| Instalar | `pnpm/action-setup@v4` antes do `actions/setup-node` com `cache: pnpm`; `pnpm install --frozen-lockfile` num passo com `id: deps` |
+| Tipagem | `pnpm -r typecheck`. Em Next.js, rode `pnpm --filter <app> exec next typegen \|\| true` antes, para gerar os tipos de rota |
+| Lint | Rode dentro do pacote e grave o relatório na raiz: `pnpm --filter web exec eslint . -f json -o ../../reports/eslint-web.json` |
+| Cobertura | Um passo por pacote com `working-directory`: `pnpm exec vitest run --coverage.enabled --coverage.provider=v8 --coverage.reporter=json-summary --coverage.reporter=cobertura --coverage.include='src/**'` |
+| Provedor de cobertura | `@vitest/coverage-v8` na mesma versão do Vitest; pode ser instalado só no CI (`pnpm --filter <pacotes> add -D @vitest/coverage-v8@$VERSAO`) |
+| Catraca | Liste todos os relatórios em `reports` do `gate.config.json`; o coletor soma lint e junta a cobertura (linhas cobertas / linhas totais) |
+| Cobertura das linhas novas | `pipx run diff-cover pacoteA/coverage/cobertura-coverage.xml pacoteB/coverage/cobertura-coverage.xml --compare-branch=origin/main` |
+| Mutação | Instale o Stryker **no pacote** a ser mutado (`pnpm --filter <pacote> add -D @stryker-mutator/core @stryker-mutator/vitest-runner`) e rode com `pnpm --filter <pacote> exec stryker run --mutate "<arquivos relativos ao pacote>"`. Use o `stryker.config.mjs` do modelo, que aponta o caminho do plugin; sem isso, o Stryker não acha o plugin ("Cannot find TestRunner plugin") |
+| E2E com Playwright | Se a config usa outro navegador (`channel: "msedge"`), instale o Chromium no CI e passe a variável que a config lê (ex.: `PW_CHANNEL=chromium`) |
+| Auditoria | `pnpm audit --audit-level critical` |
+| Regressão | Uma pasta `regression/` por pacote, todas em `apenasAdicao` no `guard.config.json` e no `risk-paths.json` |
+
 ## Java (Maven ou Gradle)
 
 | Camada | Ferramenta | Observação |
@@ -46,7 +62,7 @@ Troque `actions/setup-node` por `actions/setup-java`, mas mantenha um `setup-nod
 presente no runner) para os scripts `quality/*.mjs`. Reescreva o `collect-metrics.mjs` para ler os
 relatórios do Checkstyle/PMD, do JaCoCo e do jscpd, mantendo os nomes `lintViolations`,
 `coveragePct`, `duplicationPct` e `bigFiles`. Ajuste `extensions` em `gate.config.json` para
-`[".java"]` (ou `.kt`). O `stryker.config.json` não se aplica.
+`[".java"]` (ou `.kt`). O `stryker.config.mjs` não se aplica.
 
 ## Python
 
