@@ -17,6 +17,7 @@ O relatório completo, explicando cada funcionalidade, está em
 | --- | --- | --- |
 | `setup-quality-gate` | Analisa o projeto, faz perguntas para adaptar ao contexto e instala tudo | `/setup-quality-gate` |
 | `babysit-pr` | Cuida de um PR até o gate ficar verde, corrigindo na branch; nunca faz merge | `/babysit-pr 12` |
+| `registrar-aprendizado` | Quando o gate errar ou ensinar algo, aplica no projeto o que é dele e abre PR nesta skill com o que vale para todos | `/registrar-aprendizado` |
 
 ## Instalar num projeto
 
@@ -47,6 +48,13 @@ npx skills update
 
 e depois `/setup-quality-gate` de novo, que entra no modo atualização.
 
+## Manter o hábito
+
+Toda vez que o gate errar ou incomodar num projeto, a pergunta é: **isso aconteceria em outro
+projeto?** Se sim, rode `/registrar-aprendizado`: ele abre um PR aqui com a parte geral, e os outros
+projetos recebem com `npx skills update`. O histórico fica em
+[docs/APRENDIZADOS.md](docs/APRENDIZADOS.md).
+
 ## Estrutura
 
 ```text
@@ -66,8 +74,11 @@ skills/
       stryker.config.mjs     testes de mutação (Node)
   babysit-pr/
     SKILL.md                 roteiro do agente que cuida do PR
+  registrar-aprendizado/
+    SKILL.md                 leva cada aprendizado para o lugar certo (projeto ou skill)
 docs/
   RELATORIO.md               explicação de cada funcionalidade
+  APRENDIZADOS.md            histórico do que os projetos ensinaram à skill
 ```
 
 ## Requisitos

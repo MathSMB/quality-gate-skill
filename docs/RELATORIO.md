@@ -20,7 +20,7 @@ ela barra um PR. Foi escrito para ser lido por alguém júnior, sem precisar abr
 13. [Plano gratuito e plano pago do GitHub](#13-plano-gratuito-e-plano-pago-do-github)
 14. [Custos](#14-custos)
 15. [O que o gate pega e o que não pega](#15-o-que-o-gate-pega-e-o-que-não-pega)
-16. [Manutenção](#16-manutenção)
+16. [Manutenção e o hábito de aprender](#16-manutenção-e-o-hábito-de-aprender)
 17. [Glossário](#17-glossário)
 18. [O que foi testado e o que falta testar](#18-o-que-foi-testado-e-o-que-falta-testar)
 
@@ -128,6 +128,10 @@ alto risco. Além disso, na primeira instalação o robô de merge ainda não ex
 6. Quando fica verde, diz o que o robô fez: mergeou, ou marcou `risco-alto` e está esperando você.
 
 A skill tem uma tabela de "falha → como corrigir" para cada tipo de reprovação do gate.
+
+**Problema do código ou do gate:** antes de corrigir, ela separa os dois. Se a falha não tem a ver
+com a mudança (ferramenta quebrada, regra barrando algo correto), ela não contorna: comenta no PR,
+aplica `precisa-humano` e sugere `/registrar-aprendizado` (seção 16).
 
 **O que ela nunca faz:** merge, push na branch principal, push forçado, pular ou enfraquecer teste,
 abaixar limite, adicionar dependência. Se a correção exigir uma dessas coisas, ela explica no PR e
@@ -518,7 +522,50 @@ encontrou.
 
 ---
 
-## 16. Manutenção
+## 16. Manutenção e o hábito de aprender
+
+### Como o gate aprende
+
+A skill não aprende sozinha. Cada projeto começa com o que estiver no repositório
+`quality-gate-skill` naquele momento, e o que o projeto ensina só chega aos outros se alguém levar.
+Por isso o próprio gate carrega o hábito, com uma pergunta: **isso aconteceria em outro projeto?**
+
+| Tipo de aprendizado | Exemplo | Onde fica |
+| --- | --- | --- |
+| Do projeto | Lista de risco, baseline, regras do `REVIEW.md`, uma checagem própria | No projeto |
+| Geral | Ferramenta que quebra numa stack, defeito num script, pergunta que faltou na entrevista | No `quality-gate-skill`, por PR |
+
+**Onde a pergunta aparece:**
+
+| Momento | Quem pergunta |
+| --- | --- |
+| Fim da instalação | `setup-quality-gate`, no relatório final, lista o que pode ser geral |
+| Falha do gate que não é culpa do código | `babysit-pr` separa "problema do código" de "problema do gate"; no segundo caso, comenta no PR, aplica `precisa-humano` e sugere `/registrar-aprendizado` |
+| Qualquer tarefa do agente | O bloco do `CLAUDE.md` manda não contornar o gate e fazer a pergunta |
+| Revisão semanal | A issue da amostragem lembra a pergunta quando o gate deixou passar algo |
+
+### Skill registrar-aprendizado
+
+**Onde fica:** `skills/registrar-aprendizado/SKILL.md`. Chamada com `/registrar-aprendizado`.
+
+**O que faz:** pega o que aconteceu num projeto e leva cada parte para o lugar certo.
+
+1. Junta o que aconteceu (PR, log, correção) e confirma o resumo com você.
+2. Separa, item por item, o que é do projeto e o que é geral, com uma tabela de critérios.
+3. Aplica a parte do projeto num PR no próprio projeto (alto risco: você revisa).
+4. Leva a parte geral para a skill: clona o repositório indicado em `skillRepo` no
+   `quality/gate.config.json`, escreve a mudança sem nada específico do projeto, testa,
+   registra em `docs/APRENDIZADOS.md` e abre um PR.
+5. Lembra que os outros projetos recebem com `npx skills update` e `/setup-quality-gate`.
+
+Ela nunca faz merge. Se a mudança no projeto mexer no próprio gate, o guard bloqueia, e ela
+prepara o texto para você aplicar.
+
+**Cuidados:** nada de nomes de cliente, caminhos ou regras de negócio na skill; o caso real entra,
+no máximo, como exemplo genérico. E toda mudança na skill afeta todos os projetos que atualizarem,
+por isso passa por PR e por teste.
+
+### Tarefas de manutenção
 
 | Quero... | Faço |
 | --- | --- |
@@ -527,7 +574,7 @@ encontrou.
 | Proteger mais um caminho do agente | `protegidosExtras` em `quality/guard.config.json` e a mesma pasta em `alto` no `risk-paths.json` |
 | Tornar uma rota pública | Editar `ROTAS_PUBLICAS` no teste de autorização, você mesmo |
 | Trazer melhorias desta skill | `npx skills update` e `/setup-quality-gate` (modo atualização) |
-| Melhorar a skill para todos os projetos | PR neste repositório |
+| Melhorar a skill para todos os projetos | `/registrar-aprendizado` no projeto onde o problema apareceu |
 
 ---
 
