@@ -77,6 +77,12 @@ Faça uma lista do que precisa mudar, separando por causa:
 | Semgrep | Corrija o padrão apontado (consulta parametrizada, escape de HTML etc.) |
 | Comentário de revisor | Faça a mudança pedida, ou responda explicando por que não |
 
+Antes de corrigir, separe: **o problema é do código ou do gate?** É do gate quando a falha não
+tem a ver com a mudança (ferramenta quebrada, erro de instalação no CI, regra que barra algo
+correto). Problema do gate não se corrige contornando: comente no PR o que aconteceu, responda
+"isso aconteceria em outro projeto?", aplique `precisa-humano` e sugira ao usuário rodar
+`/registrar-aprendizado`. Continue corrigindo só o que for do código.
+
 Apague a pasta `.quality-ci` quando terminar; ela não vai para o commit.
 
 ## Passo 4. Corrigir e enviar
@@ -109,3 +115,4 @@ O robô de merge roda logo depois do gate. Informe ao usuário o que aconteceu:
 
 Resuma em poucas linhas: número do PR, rodadas usadas, o que foi corrigido, estado final
 (mergeado, aguardando humano ou `precisa-humano`) e o que o usuário precisa fazer, se algo.
+Se apareceu algum problema do gate, lembre o usuário de rodar `/registrar-aprendizado`.

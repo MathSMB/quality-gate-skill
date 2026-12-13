@@ -1,5 +1,6 @@
 {
   "defaultBranch": "main",
+  "skillRepo": "MathSMB/quality-gate-skill",
   "srcDirs": ["src"],
   "extensions": [".ts", ".tsx", ".js", ".jsx"],
   "maxLines": 400,
