@@ -3,5 +3,10 @@
   "srcDirs": ["src"],
   "extensions": [".ts", ".tsx", ".js", ".jsx"],
   "maxLines": 400,
-  "higherIsBetter": ["coveragePct"]
+  "higherIsBetter": ["coveragePct"],
+  "reports": {
+    "eslint": ["reports/eslint.json"],
+    "coverage": ["coverage/coverage-summary.json"],
+    "jscpd": "reports/jscpd/jscpd-report.json"
+  }
 }
