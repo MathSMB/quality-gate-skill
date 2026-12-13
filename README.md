@@ -53,15 +53,17 @@ e depois `/setup-quality-gate` de novo, que entra no modo atualização.
 skills/
   setup-quality-gate/
     SKILL.md                 roteiro de instalação
-    references/              perguntas, critérios de risco, ferramentas por stack, testes do gate
+    references/              perguntas, critérios de risco, ferramentas por stack (inclui monorepo pnpm),
+                             checagens da promessa do produto, testes do gate
     templates/               arquivos copiados e adaptados para o projeto
       .github/workflows/     quality-gate, auto-merge, amostragem-semanal
       .claude/               settings.json e hooks/guard.mjs
-      quality/               catraca, coletor de métricas, lista de risco, classificador de risco
+      quality/               catraca, coletor de métricas, lista de risco, classificador de risco,
+                             config do guard e exemplo de checagem da promessa do produto
       tests/                 teste de autorização e README dos testes de regressão
       CLAUDE.quality.md      regras para o agente (vai para o CLAUDE.md do projeto)
       REVIEW.md              o que o revisor deve cobrar
-      stryker.config.json    testes de mutação (Node)
+      stryker.config.mjs     testes de mutação (Node)
   babysit-pr/
     SKILL.md                 roteiro do agente que cuida do PR
 docs/
