@@ -15,7 +15,7 @@ import { join } from 'node:path';
 const PADRAO_PROTEGIDOS = [
   '.github/', '.claude/', 'quality/',
   'tests/contract/', 'tests/regression/', 'tests/authz/', 'tests/e2e/',
-  'package.json', 'package-lock.json', 'eslint.config.js', 'stryker.config.json',
+  'package.json', 'package-lock.json', 'eslint.config.js', 'stryker.config.mjs',
   'CLAUDE.md', 'REVIEW.md',
 ];
 
@@ -33,17 +33,19 @@ const ESCRITA = /(>|\btee\b|\bsed\s+-i\b|\bmv\b|\bcp\b|\brm\b|\btruncate\b)/;
 
 // Pastas onde o agente pode CRIAR arquivo novo, mas não alterar nem apagar os que já existem.
 // É assim que todo bug corrigido ganha um teste de regressão sem o agente mexer nos antigos.
-const APENAS_ADICAO = ['tests/regression/'];
+const PADRAO_APENAS_ADICAO = ['tests/regression/'];
 
 // Normaliza caminhos do Windows e do Git Bash para comparar: c:\x\y e /c/x/y viram c:/x/y
 const normalizar = (p) =>
   p.replaceAll('\\', '/').replace(/^\/([a-zA-Z])\//, '$1:/').toLowerCase();
 
+// Ajustes do projeto em quality/guard.config.json:
+//   { "protegidosExtras": ["apps/web/e2e/"], "apenasAdicao": ["packages/core/test/regression/"] }
 const raizProjeto = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
-const listaExtra = join(raizProjeto, 'quality', 'protected-paths.json');
-const PROTEGIDOS = existsSync(listaExtra)
-  ? [...PADRAO_PROTEGIDOS, ...JSON.parse(readFileSync(listaExtra, 'utf8'))]
-  : PADRAO_PROTEGIDOS;
+const arquivoConfig = join(raizProjeto, 'quality', 'guard.config.json');
+const config = existsSync(arquivoConfig) ? JSON.parse(readFileSync(arquivoConfig, 'utf8')) : {};
+const APENAS_ADICAO = [...PADRAO_APENAS_ADICAO, ...(config.apenasAdicao ?? [])];
+const PROTEGIDOS = [...PADRAO_PROTEGIDOS, ...(config.protegidosExtras ?? []), ...APENAS_ADICAO];
 
 function relativoAoProjeto(caminho) {
   const raiz = normalizar(raizProjeto).replace(/\/?$/, '/');
