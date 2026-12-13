@@ -123,7 +123,7 @@ Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, 
 | `.github/workflows/quality-gate.yml` | igual | Placeholders; comandos da stack (veja `references/stacks.md`) |
 | `.github/workflows/auto-merge.yml` | igual | Nada, além de conferir o nome do workflow do gate |
 | `.github/workflows/amostragem-semanal.yml` | igual | Nada |
-| `quality/gate.config.json` | igual | Branch, pastas de código, extensões, limite de linhas e caminhos dos relatórios (`reports`; em monorepo, um relatório por pacote) |
+| `quality/gate.config.json` | igual | `skillRepo` (de onde a skill veio), branch, pastas de código, extensões, limite de linhas e caminhos dos relatórios (`reports`; em monorepo, um relatório por pacote) |
 | `quality/guard.config.json` | igual | Caminhos protegidos extras (configs do projeto, pastas de e2e) e pastas de "só adição" (regressão) |
 | `quality/collect-metrics.mjs` | igual | Em stack não Node, reescreva lendo os relatórios da stack |
 | `quality/ratchet.mjs` | igual | Nada |
@@ -137,8 +137,9 @@ Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, 
 | `tests/authz/rotas-protegidas.test.ts` | igual, na pasta de testes do projeto | Framework, importação do app, rotas públicas |
 | `tests/regression/README.md` | igual | Nada |
 
-Copie também a skill `babysit-pr` para `.claude/skills/babysit-pr/` se ela ainda não estiver no
-projeto (ela vem no mesmo pacote: `npx skills add <repo-das-skills> --skill babysit-pr`).
+Copie também as skills `babysit-pr` e `registrar-aprendizado` para `.claude/skills/` se ainda não
+estiverem no projeto (vêm no mesmo pacote: `npx skills add <repo-das-skills>`). Em
+`quality/gate.config.json`, preencha `skillRepo` com o repositório de onde a skill foi instalada.
 
 Placeholders a substituir (procure por `__` depois de copiar; nenhum pode sobrar):
 
@@ -242,6 +243,10 @@ primeira instalação, o robô nem existe ainda na branch principal). O usuário
 Termine com um resumo curto: o que foi instalado, o baseline inicial, a lista de risco, as
 decisões tomadas por padrão (o que o usuário não respondeu), achados de segurança do teste de
 autorização, o link do PR e o checklist do passo 8.
+
+Feche com a pergunta do hábito: **algo nesta instalação aconteceria em outro projeto?** Uma
+ferramenta que precisou de ajuste, uma pergunta que faltou, um modelo que não serviu. Liste o que
+for geral e proponha rodar `/registrar-aprendizado` para levar à skill.
 
 ## Modo atualização
 

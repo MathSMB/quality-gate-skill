@@ -17,6 +17,14 @@ Este bloco foi adicionado pela skill setup-quality-gate. Siga estas regras em to
 
 Se a tarefa exigir algo dessa lista, pare, explique no PR o que precisa e aplique a label `precisa-humano`.
 
+### Quando o problema é do gate, não do código
+Às vezes o gate erra: barra algo que está certo, uma ferramenta quebra, uma regra é rígida demais
+para o caso. Nesse caso:
+1. Não contorne o gate. Explique no PR o que aconteceu e aplique a label `precisa-humano`.
+2. Responda no PR: **isso aconteceria em outro projeto?**
+3. Sugira ao usuário rodar `/registrar-aprendizado`, que aplica a correção no lugar certo:
+   no projeto, se for só dele, ou na skill do gate, se valer para todos.
+
 ### Como trabalhar
 1. Crie uma branch por tarefa e faça PRs pequenos (até ~300 linhas).
 2. Rode os testes localmente antes de abrir o PR.

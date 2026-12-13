@@ -32,6 +32,6 @@ jobs:
 
           QTD=$(( (TOTAL + 4) / 5 ))
           LISTA=$(printf '%s\n' "$PRS" | shuf -n "$QTD" | sed 's/^/- [ ] #/')
-          CORPO=$(printf 'Foram %s PRs de médio risco desde %s. Sorteados para revisão:\n\n%s\n\nComo revisar: olhe primeiro os testes. Se achar problema, abra uma correção e, se for o caso, suba a pasta de nível em quality/risk-paths.json.' "$TOTAL" "$DESDE" "$LISTA")
+          CORPO=$(printf 'Foram %s PRs de médio risco desde %s. Sorteados para revisão:\n\n%s\n\nComo revisar: olhe primeiro os testes. Se achar problema, abra uma correção e, se for o caso, suba a pasta de nível em quality/risk-paths.json.\n\nSe o problema foi do gate (deixou passar algo que devia barrar), pergunte: isso aconteceria em outro projeto? Se sim, rode /registrar-aprendizado.' "$TOTAL" "$DESDE" "$LISTA")
 
           gh issue create --title "Revisão por amostragem: semana de $DESDE" --body "$CORPO"
