@@ -25,6 +25,12 @@ para o caso. Nesse caso:
 3. Sugira ao usuário rodar `/registrar-aprendizado`, que aplica a correção no lugar certo:
    no projeto, se for só dele, ou na skill do gate, se valer para todos.
 
+### Intenção: o PR segue o RFC/ADR
+- Preencha a primeira linha do PR, `RFC/ADR:`, com o caminho do documento que o PR implementa, ou `n/a` se for mudança pequena sem decisão nova.
+- Siga as decisões e os **não objetivos** do documento. Não "melhore" o que não foi pedido.
+- Se o gate disser que o PR fugiu do documento: corrija o código. Se a decisão do documento ficou velha, não mude o documento sozinho: explique no PR e aplique `precisa-humano`.
+- Ao escrever RFC/ADR: critério de aceite testável (número, não adjetivo), não objetivos e exemplos concretos.
+
 ### Como trabalhar
 1. Crie uma branch por tarefa e faça PRs pequenos (até ~300 linhas).
 2. Rode os testes localmente antes de abrir o PR.
