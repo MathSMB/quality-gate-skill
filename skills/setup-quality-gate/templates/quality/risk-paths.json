@@ -12,6 +12,8 @@
     "stryker.config.mjs",
     "CLAUDE.md",
     "REVIEW.md",
+    "__PASTA_ADR__/",
+    "__PASTA_RFC__/",
     "__ALTO_RISCO_DO_PROJETO__"
   ],
   "medio": [
