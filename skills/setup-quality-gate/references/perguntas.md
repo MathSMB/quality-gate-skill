@@ -44,6 +44,17 @@ pronta e o motivo em uma frase. O objetivo é adaptar o gate ao projeto, não pr
 13. **Alguma regra do time que o revisor deve cobrar?**
     Vai para a seção "Regras específicas do projeto" do `REVIEW.md`.
 
+## Rodada 4: intenção (RFC/ADR)
+
+14. **Onde ficam os RFCs e ADRs do projeto?**
+    Procure antes (`docs/adr`, `docs/rfc`, `adr/`, `.spec/`). Essas pastas entram em alto risco:
+    documento de decisão só entra com o usuário aprovando.
+15. **O campo `RFC/ADR:` deve ser obrigatório em todo PR?**
+    Padrão: não (`exigirCampo: false`). Sem o campo, a conferência só não roda.
+16. **Vai usar chave da API ou a assinatura do Claude na conferência?**
+    Assinatura: `CLAUDE_CODE_OAUTH_TOKEN`, gerado com `claude setup-token`. Padrão: a assinatura,
+    se o usuário tiver plano Pro, Max ou superior.
+
 ## Quando o usuário não souber responder
 
 Escolha o lado mais seguro e registre no relatório final:

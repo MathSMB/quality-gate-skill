@@ -75,6 +75,8 @@ Faça uma lista do que precisa mudar, separando por causa:
 | Teste de autorização | Proteja a rota. Se ela deve ser pública, `precisa-humano` |
 | Gitleaks | Tire o segredo do código e avise o usuário para trocar a credencial vazada |
 | Semgrep | Corrija o padrão apontado (consulta parametrizada, escape de HTML etc.) |
+| Intenção: o PR fugiu do RFC/ADR | Leia o comentário da conferência. Corrija o código para seguir o documento. Se a decisão do documento ficou velha, não mude o documento: `precisa-humano` |
+| Intenção: campo `RFC/ADR:` obrigatório ausente | Preencha a primeira linha da descrição do PR (`gh pr edit <número> --body-file ...`) com o caminho do documento ou `n/a` |
 | Comentário de revisor | Faça a mudança pedida, ou responda explicando por que não |
 
 Antes de corrigir, separe: **o problema é do código ou do gate?** É do gate quando a falha não

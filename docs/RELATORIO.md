@@ -23,6 +23,7 @@ ela barra um PR. Foi escrito para ser lido por alguém júnior, sem precisar abr
 16. [Manutenção e o hábito de aprender](#16-manutenção-e-o-hábito-de-aprender)
 17. [Glossário](#17-glossário)
 18. [O que foi testado e o que falta testar](#18-o-que-foi-testado-e-o-que-falta-testar)
+19. [Camada de intenção: o PR seguiu o RFC/ADR?](#19-camada-de-intenção-o-pr-seguiu-o-rfcadr)
 
 ---
 
@@ -41,6 +42,7 @@ Agente (Claude Code, na sua máquina) escreve código + testes e abre o PR
       │   (o guard impede o agente de mexer nas regras)
       ▼
 Quality gate no GitHub: estática, testes, catraca, segurança
+                        + intenção (a IA confere o PR contra o RFC/ADR citado)
       │
       ├── vermelho ──► agente corrige (babysit-pr), até 3 rodadas ──► senão: precisa-humano
       │
@@ -56,7 +58,7 @@ A divisão de trabalho:
 | Quem | Faz | Usa IA? |
 | --- | --- | --- |
 | Agente | Escreve código e testes, corrige o que o gate apontar | Sim |
-| Quality gate | Diz se o código está bom | Não (salvo a revisão de segurança por IA, opcional) |
+| Quality gate | Diz se o código está bom e se seguiu o RFC/ADR | Só na conferência de intenção (quando o PR cita documento) e na revisão de segurança por IA, opcional |
 | Robô de merge | Decide o merge pelo risco | Não |
 | Você | Revisa alto risco e a amostra semanal | — |
 
@@ -633,6 +635,10 @@ barrou); a regra de regressão aceitava qualquer arquivo na pasta, até um READM
 de teste); e as checagens paravam na primeira falha (agora rodam todas). Também entraram: relatórios
 configuráveis para monorepo, baseline a partir do primeiro CI e o `guard.config.json`.
 
+**Camada de intenção (17/12/2026):** `intencao.mjs` testado com campo preenchido, `n/a`, campo
+com só o comentário do template e campo obrigatório ausente; YAML dos workflows validado. O job
+`intencao` e o `resumo-rfc-adr` ainda não rodaram no GitHub Actions.
+
 **Ainda não testado de ponta a ponta:**
 - O robô de merge e a amostragem rodando de verdade (só passam a existir depois do merge da
   instalação na branch principal).
@@ -644,3 +650,37 @@ configuráveis para monorepo, baseline a partir do primeiro CI e o `guard.config
 Recomendação: depois do merge da instalação num projeto, rode os PRs de
 `skills/setup-quality-gate/references/testes-do-gate.md`, incluindo um que deve passar, antes de
 confiar no merge automático.
+
+---
+
+## 19. Camada de intenção: o PR seguiu o RFC/ADR?
+
+**Onde fica:** job `intencao` em `.github/workflows/quality-gate.yml`, `quality/intencao.mjs`, as
+skills `.claude/skills/conferir-adr/` e `.claude/skills/resumo-adr/`, o workflow
+`.github/workflows/resumo-rfc-adr.yml` e o template `.github/pull_request_template.md`.
+Detalhes para a instalação em `skills/setup-quality-gate/references/intencao.md`.
+
+**O que faz:** o gate diz se o código está bom; esta camada diz se ele fez o que foi decidido.
+A primeira linha do PR é `RFC/ADR: <caminho do documento>` (ou `n/a`). Quando há documento, a IA
+lê o documento e a diff, monta a lista de decisões, critérios de aceite e não objetivos, e diz para
+cada um se o código segue, fugiu ou se não dá para saber. Deixa um comentário fixo no PR com a
+tabela e um comentário inline em cada fuga. Só `segue` deixa o job verde.
+
+**Por que fica dentro do quality-gate:** o robô de merge acorda quando o workflow `quality-gate`
+termina. Com a conferência dentro dele, o robô só age depois dela, e um PR que fugiu do
+documento nunca entra sozinho.
+
+**Resumo de uma tela:** todo PR que cria ou altera um RFC/ADR recebe um comentário com o que muda,
+o que está em jogo, os não objetivos, se o critério de aceite é testável e onde há dúvida. Você lê
+o resumo e só abre o documento inteiro se algo chamar atenção. As pastas de RFC/ADR são alto risco:
+documento de decisão só entra com você aprovando.
+
+**Quando barra:** o agente corrige o código. Se o documento é que ficou velho, ele aplica
+`precisa-humano`, porque mudar uma decisão é com você.
+
+**Custo:** uma execução de IA por PR que cita documento (máximo de 30 turnos, 15 minutos). PR com
+`n/a` ou sem o campo não gasta nada. Funciona com a chave da API ou com o token da assinatura.
+
+**O que não é desta camada:** métricas do fluxo de PR, painel, alertas de produção e agente de
+incidente ficam na skill de observabilidade, que só lê o que o gate produz (labels, execuções,
+merges) e não mexe no fluxo do PR.

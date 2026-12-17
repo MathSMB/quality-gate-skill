@@ -123,7 +123,12 @@ Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, 
 | `.github/workflows/quality-gate.yml` | igual | Placeholders; comandos da stack (veja `references/stacks.md`) |
 | `.github/workflows/auto-merge.yml` | igual | Nada, além de conferir o nome do workflow do gate |
 | `.github/workflows/amostragem-semanal.yml` | igual | Nada |
-| `quality/gate.config.json` | igual | `skillRepo` (de onde a skill veio), branch, pastas de código, extensões, limite de linhas e caminhos dos relatórios (`reports`; em monorepo, um relatório por pacote) |
+| `.github/workflows/resumo-rfc-adr.yml` | igual | `paths:` com as pastas de RFC/ADR |
+| `.github/pull_request_template.md` | igual | Se já existir, mescle: a primeira linha precisa ser `RFC/ADR:` |
+| `.claude/skills/conferir-adr/SKILL.md` | igual | Nada |
+| `.claude/skills/resumo-adr/SKILL.md` | igual | Nada |
+| `quality/intencao.mjs` | igual | Nada |
+| `quality/gate.config.json` | igual | `skillRepo` (de onde a skill veio), branch, pastas de código, extensões, limite de linhas e caminhos dos relatórios (`reports`; em monorepo, um relatório por pacote); `intencao.pastasDocs` e `intencao.exigirCampo` |
 | `quality/guard.config.json` | igual | Caminhos protegidos extras (configs do projeto, pastas de e2e) e pastas de "só adição" (regressão) |
 | `quality/collect-metrics.mjs` | igual | Em stack não Node, reescreva lendo os relatórios da stack |
 | `quality/ratchet.mjs` | igual | Nada |
@@ -159,6 +164,8 @@ Placeholders a substituir (procure por `__` depois de copiar; nenhum pode sobrar
 | `__ALTO_RISCO_DO_PROJETO__` etc. | Itens da lista aprovada (remova o placeholder da lista) |
 | `__APP_IMPORT_PATH__`, `__ROTAS_PUBLICAS__` | `../../src/app`, `'GET /health', 'POST /login'` |
 | `__REGRAS_DO_PROJETO__` | Regras da entrevista, ou remova a seção |
+| `__PASTA_ADR__`, `__PASTA_RFC__` | `docs/adr`, `docs/rfc` (onde o projeto guarda as decisões; se for uma pasta só, use a mesma nos dois e remova a linha repetida) |
+| `# QG_AUTH` | Com a assinatura do Claude, troque `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}` por `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` |
 
 Projeto sem TypeScript: troque o passo de tipagem por `echo "sem tipagem"` e avise que vale a pena
 adotar. Projeto sem API: não instale o teste de autorização.
@@ -166,6 +173,10 @@ adotar. Projeto sem API: não instale o teste de autorização.
 **Monorepo (pnpm, workspaces):** um relatório de lint e de cobertura por pacote, listados em
 `reports` do `gate.config.json`; mutação rodando dentro de cada pacote; testes de regressão numa
 pasta `regression/` por pacote, listadas em `apenasAdicao`. Veja `references/stacks.md`.
+
+**Camada de intenção:** leia `references/intencao.md`. O job `intencao` do `quality-gate.yml` e o
+workflow `resumo-rfc-adr` usam a IA só quando o PR cita um RFC/ADR. Se o projeto já usa a ONP
+(`.spec/`), o passo de audit dela já está no job `qualidade`.
 
 **Cobertura de unidade só onde há lógica:** telas e código que só roda no navegador (workers,
 clientes de worker) costumam ser cobertos pelos testes de ponta a ponta. Deixe-os fora do
@@ -203,7 +214,10 @@ Antes de abrir o PR, prove que funciona:
    `echo '{"tool_name":"Bash","tool_input":{"command":"gh pr merge 1"}}' | node .claude/hooks/guard.mjs; echo $?`
    deve imprimir a mensagem de bloqueio e `2`. Teste também um `Edit` em `.github/x.yml` (bloqueia)
    e um `Write` de arquivo novo em `tests/regression/` (libera).
-7. Rode o teste de autorização. Se ele falhar porque uma rota está realmente aberta, isso é um
+7. Teste o leitor do campo RFC/ADR:
+   `PR_BODY="RFC/ADR: docs/adr/0001-x.md" node quality/intencao.mjs` deve dar `status=link`;
+   com `RFC/ADR: n/a`, `status=na`.
+8. Rode o teste de autorização. Se ele falhar porque uma rota está realmente aberta, isso é um
    achado de segurança: mostre ao usuário antes de seguir.
 
 Não adicione `reports/` nem `coverage/` ao commit; inclua no `.gitignore` se faltar.
@@ -237,6 +251,10 @@ primeira instalação, o robô nem existe ainda na branch principal). O usuário
    ligar o ruleset da branch principal com o check `quality-gate` obrigatório e criar o
    `.github/CODEOWNERS` com os caminhos de alto risco.
 6. Toda segunda, olhar a issue de amostragem e revisar os PRs sorteados.
+7. Para a camada de intenção: criar o secret `ANTHROPIC_API_KEY` ou `CLAUDE_CODE_OAUTH_TOKEN`
+   (`claude setup-token`) e instalar a [Claude GitHub App](https://github.com/apps/claude) no repo
+   (o `/install-github-app` faz os dois; recuse os workflows que ele oferece). Sem isso, a
+   conferência só avisa que foi pulada.
 
 ## Passo 9. Relatório final
 
