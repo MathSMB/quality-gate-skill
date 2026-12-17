@@ -7,6 +7,7 @@ Só entra aqui o que vale para outros projetos. O que é de um projeto só fica 
 
 | Data | Origem | O que aconteceu | O que mudou na skill |
 | --- | --- | --- | --- |
+| 2026-12-17 | Relatório "gargalos em programação com IA" | O gargalo virou a revisão humana; o gate julgava o código, mas não se ele seguia a decisão do RFC/ADR | Camada de intenção: campo `RFC/ADR:` no PR, job `intencao` no `quality-gate`, resumo de uma tela de RFC/ADR, pastas de decisão em alto risco e audit da ONP quando houver `.spec/` |
 | 2026-12-13 | Monorepo pnpm, Next.js + Vitest (primeiro teste real) | O Stryker não achava o plugin do Vitest com pnpm | `stryker.config.mjs` aponta o caminho do plugin; seção de monorepo em `stacks.md` |
 | 2026-12-13 | Mesmo projeto | A exportação anônima da config do Stryker gerou aviso de lint, e a catraca barrou a própria instalação | Config com exportação nomeada |
 | 2026-12-13 | Mesmo projeto | A regra de regressão aceitava qualquer arquivo na pasta, até um README | A regra exige arquivo de teste numa pasta `regression/` |

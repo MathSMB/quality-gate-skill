@@ -4,7 +4,8 @@ Skills para o Claude Code que instalam, em qualquer repositório do GitHub, um q
 merge automático por risco:
 
 - o **agente de IA** escreve o código e os testes e abre o PR;
-- o **quality gate** julga o código (lint, tipagem, testes, catraca, segurança);
+- o **quality gate** julga o código (lint, tipagem, testes, catraca, segurança) e, quando o PR cita
+  um RFC/ADR, confere com IA se o PR seguiu o documento;
 - o **robô de merge** (um script, sem IA) faz o merge dos PRs de baixo e médio risco;
 - **você** só revisa o alto risco e uma amostra semanal do médio.
 
@@ -62,10 +63,11 @@ skills/
   setup-quality-gate/
     SKILL.md                 roteiro de instalação
     references/              perguntas, critérios de risco, ferramentas por stack (inclui monorepo pnpm),
-                             checagens da promessa do produto, testes do gate
+                             checagens da promessa do produto, testes do gate, camada de intenção
     templates/               arquivos copiados e adaptados para o projeto
-      .github/workflows/     quality-gate, auto-merge, amostragem-semanal
-      .claude/               settings.json e hooks/guard.mjs
+      .github/workflows/     quality-gate (com o job intencao), auto-merge, amostragem-semanal,
+                             resumo-rfc-adr; pull_request_template.md com o campo RFC/ADR:
+      .claude/               settings.json, hooks/guard.mjs e as skills de CI conferir-adr e resumo-adr
       quality/               catraca, coletor de métricas, lista de risco, classificador de risco,
                              config do guard e exemplo de checagem da promessa do produto
       tests/                 teste de autorização e README dos testes de regressão
@@ -92,4 +94,5 @@ docs/
 ## Custo
 
 As skills e o instalador são gratuitos. O gate e o robô usam minutos do GitHub Actions. O agente
-usa o seu plano do Claude. A revisão de segurança por IA no CI é opcional e usa a sua chave de API.
+usa o seu plano do Claude. A conferência de intenção (só em PR que cita RFC/ADR) e a revisão de
+segurança por IA (opcional) rodam no CI com a chave da API ou com o token da sua assinatura.
