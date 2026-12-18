@@ -6,7 +6,7 @@ pronta e o motivo em uma frase. O objetivo é adaptar o gate ao projeto, não pr
 ## Rodada 1: o projeto e o risco
 
 1. **Do que se trata o projeto e quem usa?**
-   Ajuda a calibrar o risco. Um ERP de plano de saúde tem dado sensível; um app pessoal de tarefas,
+   Ajuda a calibrar o risco. Um sistema de clínica tem dado sensível; um app pessoal de tarefas,
    quase nada.
 2. **Quais áreas lidam com dinheiro, dados pessoais ou acesso?**
    Mostre as pastas que a análise marcou como sensíveis e pergunte se falta alguma ou se alguma
