@@ -5,8 +5,8 @@ merge automático por risco:
 
 - o **agente de IA** escreve o código e os testes e abre o PR;
 - as **verificações** olham o código, cada uma numa skill própria: **testes** (cobertura, linhas
-  novas, regressão, mutação, ponta a ponta) e **segurança** (segredos, dependências, Semgrep,
-  rotas sem login);
+  novas, regressão, mutação, ponta a ponta) e **segurança** (segredos e `.env`, pacotes maliciosos,
+  dependências vulneráveis, Semgrep, workflows inseguros, rotas sem login);
 - o **quality gate** junta essas verificações com a estática (lint, tipagem, duplicação), a catraca
   e, quando o PR cita um RFC/ADR, a conferência de intenção por IA, e **decide** se o PR passa;
 - o **robô de merge** (um script, sem IA) faz o merge dos PRs de baixo e médio risco;
@@ -96,7 +96,8 @@ skills/
   seguranca/
     SKILL.md                 roteiro das verificações de segurança (sozinha ou dentro do gate)
     references/              perguntas e ferramentas de segurança por stack
-    templates/               workflow seguranca, teste de autorização, CLAUDE.seguranca.md
+    templates/               workflow seguranca, conferência de pacotes novos, dependabot.yml,
+                             teste de autorização, CLAUDE.seguranca.md
   babysit-pr/
     SKILL.md                 roteiro do agente que cuida do PR
   registrar-aprendizado/
