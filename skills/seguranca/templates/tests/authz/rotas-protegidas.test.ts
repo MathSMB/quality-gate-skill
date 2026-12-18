@@ -3,7 +3,7 @@
 // é estar na lista ROTAS_PUBLICAS abaixo, e este arquivo é protegido:
 // só um humano consegue mudar essa lista.
 //
-// Modelo para Express + supertest. A skill setup-quality-gate adapta a função
+// Modelo para Express + supertest. A skill seguranca adapta a função
 // listarRotas() e a importação do app para o framework do projeto.
 import request from 'supertest';
 import { app } from '__APP_IMPORT_PATH__';
