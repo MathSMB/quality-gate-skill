@@ -46,7 +46,7 @@ npx skills add MathSMB/quality-gate-skill
 ```
 
 O instalador lê este repositório, mostra as skills e copia as escolhidas para
-`.claude/skills/` do projeto. Como o repositório é privado, só funciona para quem tem acesso a ele.
+`.claude/skills/` do projeto.
 
 Depois, no Claude Code:
 
@@ -119,3 +119,7 @@ docs/
 As skills e o instalador são gratuitos. O gate e o robô usam minutos do GitHub Actions. O agente
 usa o seu plano do Claude. A conferência de intenção (só em PR que cita RFC/ADR) e a revisão de
 segurança por IA (opcional) rodam no CI com a chave da API ou com o token da sua assinatura.
+
+## Licença
+
+[MIT](LICENSE).
