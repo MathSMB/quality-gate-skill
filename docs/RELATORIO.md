@@ -10,8 +10,8 @@ ela barra um PR. Foi escrito para ser lido por alguém júnior, sem precisar abr
 3. [Skill babysit-pr](#3-skill-babysit-pr)
 4. [O quality gate (workflow quality-gate)](#4-o-quality-gate-workflow-quality-gate)
 5. [A catraca](#5-a-catraca)
-6. [Regras de teste](#6-regras-de-teste)
-7. [Camada de segurança](#7-camada-de-segurança)
+6. [Skill testes: regras de teste](#6-skill-testes-regras-de-teste)
+7. [Skill seguranca: camada de segurança](#7-skill-seguranca-camada-de-segurança)
 8. [Lista de risco e classificador](#8-lista-de-risco-e-classificador)
 9. [Robô de merge](#9-robô-de-merge)
 10. [Amostragem semanal](#10-amostragem-semanal)
@@ -41,8 +41,11 @@ Você pede a tarefa
 Agente (Claude Code, na sua máquina) escreve código + testes e abre o PR
       │   (o guard impede o agente de mexer nas regras)
       ▼
-Quality gate no GitHub: estática, testes, catraca, segurança
-                        + intenção (a IA confere o PR contra o RFC/ADR citado)
+Verificações no GitHub: estática, testes (skill testes), segurança (skill seguranca)
+                       + intenção (a IA confere o PR contra o RFC/ADR citado)
+      │
+      ▼
+Quality gate junta os resultados, roda a catraca e decide (job decisao)
       │
       ├── vermelho ──► agente corrige (babysit-pr), até 3 rodadas ──► senão: precisa-humano
       │
@@ -58,9 +61,16 @@ A divisão de trabalho:
 | Quem | Faz | Usa IA? |
 | --- | --- | --- |
 | Agente | Escreve código e testes, corrige o que o gate apontar | Sim |
-| Quality gate | Diz se o código está bom e se seguiu o RFC/ADR | Só na conferência de intenção (quando o PR cita documento) e na revisão de segurança por IA, opcional |
+| Verificações (`testes`, `seguranca`, estática) | Olham o código, cada uma no seu workflow ou job | Só na revisão de segurança por IA, opcional |
+| Quality gate | Junta as verificações, roda a catraca e diz se o PR passa e se seguiu o RFC/ADR | Só na conferência de intenção (quando o PR cita documento) |
 | Robô de merge | Decide o merge pelo risco | Não |
 | Você | Revisa alto risco e a amostra semanal | — |
+
+**Quem verifica e quem decide são peças separadas.** As skills `testes` e `seguranca` instalam
+cada uma o seu workflow e funcionam sozinhas, em projeto sem gate. A `setup-quality-gate` instala o
+gate, que chama esses dois workflows, junta o resultado com a estática e a intenção, e decide. Para
+mudar como um teste é cobrado, mexe-se na skill `testes`; uma regra de segurança, na `seguranca`; o
+que barra e o que faz merge, na `setup-quality-gate`.
 
 A regra de ouro: **a IA só escreve; quem julga e quem decide o merge são scripts**. Script responde
 sempre igual para a mesma situação e não pode ser convencido.
@@ -82,7 +92,7 @@ sempre igual para a mesma situação e não pode ser convencido.
 | 2. Análise | Descobre stack, comandos de teste e lint, pastas, áreas sensíveis prováveis, rotas da API, CI existente | Não |
 | 3. Entrevista | Pergunta o que o código não diz, sempre com uma proposta pronta (estilo "grill me") | Não |
 | 4. Proposta | Mostra a lista de risco, os parâmetros e o plano de arquivos e dependências; espera sua aprovação | Não |
-| 5. Instalação | Cria a branch `chore/quality-gate`, copia os modelos e troca os placeholders | Sim, na branch |
+| 5. Instalação | Cria a branch `chore/quality-gate`, copia os modelos e troca os placeholders; roda a instalação das skills `testes` e `seguranca` na mesma branch | Sim, na branch |
 | 6. Validação local | Roda lint, testes, coletor, cria o baseline, testa o classificador de risco e o guard | Gera o baseline |
 | 7. Labels e PR | Cria as labels e abre o PR de instalação | Sim, no GitHub |
 | 8. Checklist | Entrega o que você precisa fazer depois do merge | Não |
@@ -152,34 +162,45 @@ token especial, e o guard (seção 11) vale. A desvantagem é que só trabalha c
 quando é reaberto, quando sai de rascunho e quando recebe uma label (por causa da regra do `bug`).
 Se chegar um commit novo enquanto o gate roda, a execução antiga é cancelada.
 
-**Os três jobs:**
+**Os jobs:**
 
-| Job | O que roda |
-| --- | --- |
-| `qualidade` | Tipagem, lint, testes com cobertura, duplicação, catraca, cobertura das linhas novas, regra de regressão, mutação |
-| `e2e` | Testes de ponta a ponta com Playwright, se o projeto tiver; senão só avisa |
-| `seguranca` | Auditoria de pacotes, Gitleaks, Semgrep |
+| Job | O que roda | De onde vem |
+| --- | --- | --- |
+| `estatica` | Tipagem, lint (relatório), duplicação (relatório), audit da ONP se houver `.spec/` | Do gate |
+| `testes` | Chama `.github/workflows/testes.yml`: testes com cobertura, linhas novas, regressão, mutação, e2e | Skill `testes` (seção 6) |
+| `seguranca` | Chama `.github/workflows/seguranca.yml`: Gitleaks, auditoria de pacotes, Semgrep, teste de autorização | Skill `seguranca` (seção 7) |
+| `intencao` | Confere o PR contra o RFC/ADR citado | Do gate (seção 19) |
+| `decisao` | Junta os relatórios de todos, roda o coletor e a catraca e diz se o PR passa | Do gate |
 
-O workflow só fica verde se os três jobs passarem, e é esse resultado que o robô de merge olha.
+As verificações rodam em paralelo. O `decisao` espera todas, roda mesmo quando alguma falhou (para
+mostrar tudo de uma vez) e só fica verde se todas passaram e a catraca não acusou piora. O workflow
+inteiro só fica verde assim, e é esse resultado que o robô de merge olha.
+
+`testes.yml` e `seguranca.yml` são chamados pelo gate (`workflow_call`). Quando a skill é instalada
+sozinha, o mesmo arquivo tem também o gatilho `pull_request`; a instalação do gate apaga esse
+gatilho, para nada rodar duas vezes.
 
 **O que ele publica:**
-- um comentário fixo no PR com a tabela da catraca (atualizado a cada execução);
+- um comentário fixo no PR com a tabela de cada verificação (passou ou falhou) e a tabela da
+  catraca, atualizado a cada execução;
 - o mesmo resumo na página da execução (aba Actions);
-- um pacote `quality-reports` com os relatórios completos, que a skill babysit-pr baixa para saber o
-  que corrigir.
+- um pacote `quality-reports` com os relatórios de todas as verificações, que a skill babysit-pr
+  baixa para saber o que corrigir.
 
-**Passo a passo do job `qualidade`:**
+**Passo a passo do job `estatica`:**
 
 | Passo | Reprova quando | Como corrigir |
 | --- | --- | --- |
 | Tipagem | Erro de tipo | Corrija o tipo |
 | Lint (relatório) | Nunca sozinho: só gera o relatório para a catraca | — |
-| Testes com cobertura | Algum teste falha | Corrija o código ou o teste novo |
 | Duplicação | Nunca sozinho: gera relatório para a catraca | — |
+
+**Passo a passo do job `decisao`:**
+
+| Passo | Reprova quando | Como corrigir |
+| --- | --- | --- |
 | Catraca | Alguma métrica piorou (seção 5) | Veja a tabela no comentário do PR |
-| Cobertura das linhas novas | Menos que o mínimo das linhas alteradas está coberto | Teste as linhas que o relatório aponta |
-| Regressão | PR com label `bug` sem arquivo novo em `tests/regression/` | Crie o teste de regressão |
-| Mutação | Muitos mutantes sobreviveram nos arquivos alterados | Fortaleça as asserções |
+| Decidir | Alguma verificação falhou | Veja qual está com ❌ e a seção dela |
 
 ---
 
@@ -232,17 +253,21 @@ ele usa o arquivo do próprio PR, e avisa isso no resumo.
 
 ---
 
-## 6. Regras de teste
+## 6. Skill testes: regras de teste
+
+**Onde fica:** `skills/testes/`. No projeto, `.github/workflows/testes.yml` (jobs `testes` e `e2e`).
+Chamada com `/testes` para instalar sozinha, ou pela `setup-quality-gate`. O pacote
+`relatorios-testes` leva a cobertura para a catraca do gate.
 
 O gate não só roda os testes que existem: ele **cobra** que o código novo chegue testado. Rodar é o
 gate; escrever é o agente (e você, nos testes de ponta a ponta).
 
 | Regra | O que força | Ferramenta | Onde está |
 | --- | --- | --- | --- |
-| Cobertura das linhas novas ≥ 80% | Código novo sem teste reprova | diff-cover | Passo no `quality-gate.yml` |
-| PR com label `bug` precisa de teste novo em `tests/regression/` | Todo bug corrigido vira teste | `git diff` | Passo no `quality-gate.yml` |
-| Mutação nos arquivos alterados | Teste que não confere nada reprova | Stryker (`stryker.config.mjs`) | Passo no `quality-gate.yml` |
-| Toda rota exige login | Rota esquecida sem proteção reprova | Teste em `tests/authz/` | Roda junto com os testes |
+| Cobertura das linhas novas ≥ 80% | Código novo sem teste reprova | diff-cover | Passo no `testes.yml` |
+| PR com label `bug` precisa de teste novo em `tests/regression/` | Todo bug corrigido vira teste | `git diff` | Passo no `testes.yml` |
+| Mutação nos arquivos alterados | Teste que não confere nada reprova | Stryker (`stryker.config.mjs`) | Passo no `testes.yml` |
+| Toda rota exige login | Rota esquecida sem proteção reprova | Teste em `tests/authz/` | Skill `seguranca` (seção 7); roda também com os testes |
 | Fluxos principais de ponta a ponta | Quebra do que importa para o usuário reprova | Playwright | Job `e2e` |
 
 **Cobertura das linhas novas:** a cobertura total de um projeto antigo pode ser 7%. Exigir 80% do
@@ -274,9 +299,11 @@ significa. Se o projeto ainda não tem, o job só avisa e passa.
 
 ---
 
-## 7. Camada de segurança
+## 7. Skill seguranca: camada de segurança
 
-**Onde fica:** job `seguranca` no `quality-gate.yml`.
+**Onde fica:** `skills/seguranca/`. No projeto, `.github/workflows/seguranca.yml` (job `seguranca`)
+e o teste `tests/authz/rotas-protegidas.test.ts`. Chamada com `/seguranca` para instalar sozinha, ou
+pela `setup-quality-gate`.
 
 | Ferramenta | O que pega | Reprova quando | Custo |
 | --- | --- | --- | --- |
@@ -292,13 +319,14 @@ projeto antigo cheio de achados, o PR só reprova pelo que ele introduziu. É a 
 **Se o Gitleaks achar um segredo:** tirar do código não basta, porque ele continua no histórico do
 git. Troque a credencial vazada (gere uma chave nova) e só depois corrija o PR.
 
-**Checagem da promessa do produto:** quando o produto tem uma regra que o código nunca pode
-quebrar, a skill cria uma checagem própria em `quality/`. No PDF Aberto, que promete que nenhum
+**Checagem da promessa do produto:** é do gate, não desta skill. Quando o produto tem uma regra que
+o código nunca pode quebrar, a `setup-quality-gate` cria uma checagem própria em `quality/`, que roda
+no job `estatica`. No PDF Aberto, que promete que nenhum
 arquivo sai do navegador, o `check-privacy.mjs` reprova qualquer `fetch`, `XMLHttpRequest`,
 `WebSocket` ou `sendBeacon` no código de produção. Como montar outras está em
 `skills/setup-quality-gate/references/checagens-do-produto.md`.
 
-**Revisão de segurança por IA:** vem comentada no workflow. Para ligar, crie o secret
+**Revisão de segurança por IA:** vem comentada no `seguranca.yml`. Para ligar, crie o secret
 `ANTHROPIC_API_KEY` no repositório e tire os comentários. Comece só comentando no PR e, quando
 confiar nos resultados, faça o job falhar em achado grave.
 
@@ -638,6 +666,13 @@ configuráveis para monorepo, baseline a partir do primeiro CI e o `guard.config
 **Camada de intenção (17/12/2026):** `intencao.mjs` testado com campo preenchido, `n/a`, campo
 com só o comentário do template e campo obrigatório ausente; YAML dos workflows validado. O job
 `intencao` e o `resumo-rfc-adr` ainda não rodaram no GitHub Actions.
+
+**Separação em peças (18/12/2026):** testes e segurança saíram do `quality-gate.yml` para os
+workflows `testes.yml` e `seguranca.yml` (skills `testes` e `seguranca`), chamados pelo gate, que
+ganhou os jobs `estatica` e `decisao`. Testado: os workflows passam no actionlint nos dois modos
+(sozinho e dentro do gate) e o passo "Decidir" foi simulado com tudo verde e com uma verificação
+vermelha. Ainda não rodou no GitHub Actions: o primeiro projeto que atualizar deve conferir que a
+catraca recebe a cobertura do pacote `relatorios-testes`.
 
 **Ainda não testado de ponta a ponta:**
 - O robô de merge e a amostragem rodando de verdade (só passam a existir depois do merge da

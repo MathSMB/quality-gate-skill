@@ -46,9 +46,9 @@ Para cada parte do aprendizado, responda "isso aconteceria em outro projeto?":
 | Uma regra de negócio ou de estilo do time | Do projeto | `REVIEW.md` |
 | Um caminho a mais para proteger do agente | Do projeto | `quality/guard.config.json` |
 | Uma promessa deste produto ("nada sai do navegador") | Do projeto, com ideia geral | Checagem no projeto; na skill, um exemplo em `references/checagens-do-produto.md` |
-| Uma ferramenta que quebra numa stack (pnpm, Gradle, Python) | Geral | `references/stacks.md` e os modelos |
-| Um defeito num script ou workflow do gate | Geral | `templates/` |
-| Uma pergunta que faltou na entrevista | Geral | `references/perguntas.md` |
+| Uma ferramenta que quebra numa stack (pnpm, Gradle, Python) | Geral | `references/stacks.md` e os modelos da peça certa: `testes` (testes, cobertura, mutação, e2e), `seguranca` (Gitleaks, audit, Semgrep, autorização) ou `setup-quality-gate` (estática, catraca, decisão) |
+| Um defeito num script ou workflow | Geral | `templates/` da skill dona do arquivo (`testes.yml` é da `testes`, `seguranca.yml` da `seguranca`, o resto da `setup-quality-gate`) |
+| Uma pergunta que faltou na entrevista | Geral | `references/perguntas.md` da peça do assunto |
 | Um jeito novo de o agente contornar o gate | Geral | `guard.mjs`, `testes-do-gate.md` |
 | Um critério de risco que vale para qualquer sistema | Geral | `references/riscos.md` |
 
