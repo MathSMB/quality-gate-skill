@@ -16,7 +16,7 @@ produto. Quando ela existe, transforme em uma checagem automática do gate: um s
    (ignorando testes) e sai com código 1 listando arquivo, linha e trecho.
 2. Uma lista `PERMITIDOS` dentro do próprio script, para um humano liberar casos de propósito.
    Como o arquivo está em `quality/`, o agente não consegue mudar.
-3. Um passo no job `qualidade` do workflow, logo depois da instalação das dependências.
+3. Um passo no job `estatica` do `quality-gate.yml`, logo depois da instalação das dependências.
 4. Uma linha no `CLAUDE.md` explicando a regra, para o agente nem tentar.
 5. Antes de abrir o PR de instalação, rode o script no projeto: ele precisa passar. Se reprovar,
    ou a promessa já está quebrada (mostre ao usuário) ou o padrão está largo demais.

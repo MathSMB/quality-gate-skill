@@ -2,11 +2,8 @@
 
 Este bloco foi adicionado pela skill setup-quality-gate. Siga estas regras em toda tarefa.
 
-### Testes vêm junto com o código
-- Todo código novo vem com teste no mesmo PR. O gate reprova se menos de __DIFF_COVERAGE_MIN__% das linhas novas estiverem cobertas.
-- Teste precisa verificar resultado. Teste que só chama a função é reprovado pelos testes de mutação.
-- Toda correção de bug ganha um teste novo em `tests/regression/` que falharia sem a correção. Marque o PR com a label `bug`.
-- Rota nova da API exige login por padrão. Se ela precisar ser pública, diga no PR: só um humano pode incluí-la na lista de rotas públicas.
+As regras de teste e de segurança estão nos blocos "Testes deste projeto" e "Segurança deste
+projeto", adicionados pelas skills `testes` e `seguranca`. O gate junta essas verificações e decide.
 
 ### O que você não pode fazer
 - Alterar o próprio gate: `.github/`, `.claude/`, `quality/`, configurações de lint e de mutação, `CLAUDE.md`, `REVIEW.md`.

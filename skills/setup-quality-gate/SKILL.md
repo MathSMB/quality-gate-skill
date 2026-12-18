@@ -1,6 +1,6 @@
 ---
 name: setup-quality-gate
-description: Instala o quality gate com merge automático por risco num repositório do GitHub. Analisa o projeto, entrevista o usuário para adaptar ao contexto, monta a lista de risco e instala gate, catraca, robô de merge, hooks do agente e testes de autorização. Use quando pedirem para instalar, configurar ou atualizar o quality gate, o auto-merge ou a catraca num projeto.
+description: Instala o quality gate com merge automático por risco num repositório do GitHub. Analisa o projeto, entrevista o usuário, monta a lista de risco e instala o gate, que junta as verificações (estática, testes, segurança, intenção) e decide, a catraca, o robô de merge e os hooks do agente. Usa as skills testes e seguranca para as verificações. Use quando pedirem para instalar, configurar ou atualizar o quality gate, o auto-merge ou a catraca num projeto.
 ---
 
 # Instalar o quality gate num projeto
@@ -8,6 +8,26 @@ description: Instala o quality gate com merge automático por risco num reposit�
 Você vai instalar, neste repositório, um sistema que deixa o agente de IA escrever código e
 abrir PRs, o quality gate julgar, e um robô de merge (script, sem IA) fazer o merge conforme o
 risco. Só os PRs de alto risco esperam um humano.
+
+## As três peças
+
+O gate não verifica tudo sozinho. Quem verifica são peças próprias, que também funcionam sem o gate;
+o gate junta os resultados e decide.
+
+| Skill | Faz | Instala |
+| --- | --- | --- |
+| `testes` | Verifica os testes: cobertura, linhas novas, regressão, mutação, ponta a ponta | `.github/workflows/testes.yml` |
+| `seguranca` | Verifica a segurança: Gitleaks, auditoria de pacotes, Semgrep, teste de autorização | `.github/workflows/seguranca.yml` |
+| `setup-quality-gate` (esta) | Estática (tipagem, lint, duplicação), intenção (RFC/ADR), catraca e a **decisão**: barra, faz merge pelo risco ou pede revisão humana | `quality-gate.yml`, robô de merge, guard, lista de risco |
+
+O workflow `quality-gate` chama `testes.yml` e `seguranca.yml` e tem um job `decisao` que junta
+tudo. Por isso esta instalação sempre inclui as outras duas peças: as skills `testes` e `seguranca`
+vêm no mesmo pacote e ficam ao lado desta (`../testes/SKILL.md`, `../seguranca/SKILL.md`). Se não
+estiverem, peça ao usuário para rodar `npx skills add MathSMB/quality-gate-skill` e escolher as três.
+
+Se o projeto já tiver `testes.yml` ou `seguranca.yml` instalados sozinhos, reaproveite: confira com
+o modelo (modo atualização daquela skill) e apague o bloco `QG_SOZINHA_INICIO` a `QG_SOZINHA_FIM`,
+para não rodarem duas vezes.
 
 Os modelos de arquivo estão em `templates/`, ao lado deste SKILL.md. As referências estão em
 `references/`. Leia cada referência no passo que a cita, não antes.
@@ -73,13 +93,16 @@ Sem perguntar nada ainda, descubra:
    declaradas e como a autenticação é aplicada.
 7. **CI existente:** arquivos em `.github/workflows/`. Não apague nada; o gate é adicionado ao lado.
 8. **Tamanho:** número de arquivos de código e os maiores arquivos (`wc -l`).
+9. **Testes e segurança:** faça também o passo 2 das skills `testes` e `seguranca`.
 
 Mostre ao usuário um resumo curto do que encontrou (stack, comandos, testes, pastas, áreas
 sensíveis prováveis), em no máximo 15 linhas.
 
 ## Passo 3. Entrevista
 
-Leia `references/perguntas.md` e faça as perguntas que a análise não respondeu.
+Leia `references/perguntas.md` e faça as perguntas que a análise não respondeu. Junte as de
+`../testes/references/perguntas.md` (rodada de testes) e `../seguranca/references/perguntas.md`
+(rotas públicas e revisão por IA).
 
 - Use a ferramenta de perguntas com opções, se existir (por exemplo AskUserQuestion), em rodadas
   de até 4 perguntas. Sem ela, pergunte em texto, numerado.
@@ -97,7 +120,8 @@ Leia `references/riscos.md` e monte:
 1. **A lista de risco** (`quality/risk-paths.json`): tabela com pasta, nível e motivo de uma
    linha. Inclua sempre os caminhos do próprio gate em alto risco (já estão no modelo).
 2. **Os parâmetros do gate:** branch principal, pastas de código, extensões, limite de linhas por
-   arquivo, mínimo de cobertura das linhas novas, mínimo de mutantes mortos, rotas públicas.
+   arquivo, mínimo de cobertura das linhas novas, mínimo de mutantes mortos, rotas públicas
+   (estes três últimos vão para as skills `testes` e `seguranca`).
 3. **O plano de instalação:** a lista de arquivos que serão criados ou alterados e as
    dependências de desenvolvimento que serão adicionadas (com o motivo de cada uma).
 
@@ -138,9 +162,11 @@ Copie os modelos de `templates/` para a raiz do projeto, respeitando as pastas, 
 | `.claude/hooks/guard.mjs` | igual | Nada: os ajustes do projeto vão no `quality/guard.config.json` |
 | `CLAUDE.quality.md` | anexar ao fim do `CLAUDE.md` | Se não houver `CLAUDE.md`, crie com este conteúdo |
 | `REVIEW.md` | igual | Regras específicas que surgiram na entrevista |
-| `stryker.config.mjs` | igual, em cada pacote que tiver lógica (só Node) | Test runner e limite de mutação |
-| `tests/authz/rotas-protegidas.test.ts` | igual, na pasta de testes do projeto | Framework, importação do app, rotas públicas |
-| `tests/regression/README.md` | igual | Nada |
+
+Depois, faça o passo 5 da skill `testes` e o da skill `seguranca`, nesta mesma branch, no modo
+"dentro do gate": eles instalam `testes.yml`, `seguranca.yml`, o `stryker.config.mjs`, o teste de
+autorização, o README de regressão e os blocos do `CLAUDE.md` de cada um, já sem o bloco
+`pull_request`. O `quality-gate.yml` depende desses dois arquivos: sem eles, o gate não roda.
 
 Copie também as skills `babysit-pr` e `registrar-aprendizado` para `.claude/skills/` se ainda não
 estiverem no projeto (vêm no mesmo pacote: `npx skills add <repo-das-skills>`). Em
@@ -154,52 +180,35 @@ Placeholders a substituir (procure por `__` depois de copiar; nenhum pode sobrar
 | `__NODE_VERSION__` | `22` |
 | `__TYPECHECK_CMD__` | `npx tsc --noEmit` |
 | `__LINT_REPORT_CMD__` | `npx eslint . -f json -o reports/eslint.json` |
-| `__TEST_COVERAGE_CMD__` | `npx jest --coverage --coverageReporters=json-summary --coverageReporters=cobertura --coverageReporters=text` |
 | `__SRC_DIRS__` | `src` |
-| `__DIFF_COVERAGE_MIN__` | `80` |
-| `__MUTATE_REGEX__` | `^src/.*\.(ts|tsx|js)$` |
-| `__SEMGREP_CONFIGS__` | `--config p/typescript --config p/javascript --config p/nodejs` |
-| `__STRYKER_TEST_RUNNER__` | `jest` |
-| `__MUTATION_BREAK__` | `60` |
 | `__ALTO_RISCO_DO_PROJETO__` etc. | Itens da lista aprovada (remova o placeholder da lista) |
-| `__APP_IMPORT_PATH__`, `__ROTAS_PUBLICAS__` | `../../src/app`, `'GET /health', 'POST /login'` |
 | `__REGRAS_DO_PROJETO__` | Regras da entrevista, ou remova a seção |
 | `__PASTA_ADR__`, `__PASTA_RFC__` | `docs/adr`, `docs/rfc` (onde o projeto guarda as decisões; se for uma pasta só, use a mesma nos dois e remova a linha repetida) |
+| Placeholders de teste e segurança | Estão nos SKILL.md das skills `testes` e `seguranca` |
 | `# QG_AUTH` | Com a assinatura do Claude, troque `anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}` por `claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` |
 
 Projeto sem TypeScript: troque o passo de tipagem por `echo "sem tipagem"` e avise que vale a pena
-adotar. Projeto sem API: não instale o teste de autorização.
+adotar.
 
 **Monorepo (pnpm, workspaces):** um relatório de lint e de cobertura por pacote, listados em
-`reports` do `gate.config.json`; mutação rodando dentro de cada pacote; testes de regressão numa
-pasta `regression/` por pacote, listadas em `apenasAdicao`. Veja `references/stacks.md`.
+`reports` do `gate.config.json`; testes de regressão numa pasta `regression/` por pacote,
+listadas em `apenasAdicao`. Veja `references/stacks.md` (e o de cada skill de verificação).
 
 **Camada de intenção:** leia `references/intencao.md`. O job `intencao` do `quality-gate.yml` e o
 workflow `resumo-rfc-adr` usam a IA só quando o PR cita um RFC/ADR. Se o projeto já usa a ONP
-(`.spec/`), o passo de audit dela já está no job `qualidade`.
+(`.spec/`), o passo de audit dela já está no job `estatica`.
 
-**Cobertura de unidade só onde há lógica:** telas e código que só roda no navegador (workers,
-clientes de worker) costumam ser cobertos pelos testes de ponta a ponta. Deixe-os fora do
-`coverage.include` dos testes de unidade, senão a cobertura das linhas novas trava todo PR de tela.
-
-**Ferramentas do gate só no CI (opção):** em vez de adicionar `@vitest/coverage-v8`, Stryker e
-afins ao `package.json`, o workflow pode instalá-los no próprio CI (`pnpm add -D` depois do
-`install`), sem mudar o projeto nem o lockfile. Use quando o usuário preferir não mexer nas
-dependências, ou quando você não conseguir atualizar o lockfile localmente. Fixe a versão do
-provedor de cobertura na mesma versão do test runner.
-
-Dependências de desenvolvimento (Node), só depois da aprovação do passo 4:
-`@stryker-mutator/core` e o runner do framework de testes (`@stryker-mutator/jest-runner` ou
-`@stryker-mutator/vitest-runner`), `supertest` e `@types/supertest` se houver teste de
-autorização, `@playwright/test` só se o usuário quiser começar os testes end-to-end agora.
-Em outras stacks, veja `references/stacks.md`.
+Dependências de desenvolvimento: as do gate não existem (os scripts `quality/*.mjs` usam só o
+Node). As de teste e segurança estão nas skills `testes` e `seguranca`, e também precisam da
+aprovação do passo 4.
 
 ## Passo 6. Rodar tudo localmente
 
 Antes de abrir o PR, prove que funciona:
 
-1. Rode o comando de lint em modo relatório, os testes com cobertura e o jscpd (ou os equivalentes
-   da stack), como o workflow faz.
+1. Faça o passo 6 das skills `testes` e `seguranca` (testes com cobertura, mutação, teste de
+   autorização, Semgrep). Depois rode o lint em modo relatório e o jscpd (ou os equivalentes da
+   stack), como o job `estatica` faz.
 2. `node quality/collect-metrics.mjs` e confira se `reports/metrics.json` tem todas as métricas.
 3. `node quality/ratchet.mjs --init` para criar o baseline. Se não der para instalar as
    dependências localmente (sem acesso ao registro de pacotes, por exemplo), abra o PR sem
@@ -217,8 +226,9 @@ Antes de abrir o PR, prove que funciona:
 7. Teste o leitor do campo RFC/ADR:
    `PR_BODY="RFC/ADR: docs/adr/0001-x.md" node quality/intencao.mjs` deve dar `status=link`;
    com `RFC/ADR: n/a`, `status=na`.
-8. Rode o teste de autorização. Se ele falhar porque uma rota está realmente aberta, isso é um
-   achado de segurança: mostre ao usuário antes de seguir.
+8. Confira que os três workflows são YAML válido e que o `quality-gate.yml` aponta para
+   `./.github/workflows/testes.yml` e `./.github/workflows/seguranca.yml`, que existem e só têm
+   `workflow_call` como gatilho.
 
 Não adicione `reports/` nem `coverage/` ao commit; inclua no `.gitignore` se faltar.
 
@@ -248,13 +258,15 @@ primeira instalação, o robô nem existe ainda na branch principal). O usuário
    não fica ativo.
 4. Rodar os PRs de teste de `references/testes-do-gate.md` e confirmar que cada um é barrado.
 5. Se o plano do GitHub for pago, ou quando passar a ser: criar uma conta bot para o agente,
-   ligar o ruleset da branch principal com o check `quality-gate` obrigatório e criar o
+   ligar o ruleset da branch principal com o check `decisao` (do workflow `quality-gate`)
+   obrigatório e criar o
    `.github/CODEOWNERS` com os caminhos de alto risco.
 6. Toda segunda, olhar a issue de amostragem e revisar os PRs sorteados.
 7. Para a camada de intenção: criar o secret `ANTHROPIC_API_KEY` ou `CLAUDE_CODE_OAUTH_TOKEN`
    (`claude setup-token`) e instalar a [Claude GitHub App](https://github.com/apps/claude) no repo
    (o `/install-github-app` faz os dois; recuse os workflows que ele oferece). Sem isso, a
    conferência só avisa que foi pulada.
+8. Se o dono for uma organização, criar o secret `GITLEAKS_LICENSE` (licença gratuita do Gitleaks).
 
 ## Passo 9. Relatório final
 
@@ -270,7 +282,12 @@ for geral e proponha rodar `/registrar-aprendizado` para levar à skill.
 
 Se o gate já estiver instalado:
 
-1. Compare cada arquivo instalado com o modelo atual em `templates/` (`diff`).
+1. Compare cada arquivo instalado com o modelo atual em `templates/` (`diff`), e rode o modo
+   atualização das skills `testes` e `seguranca`.
+   - **Instalação antiga, com testes e segurança dentro do `quality-gate.yml`** (jobs `qualidade`,
+     `e2e` e `seguranca` sem `uses:`): migre. Instale `testes.yml` e `seguranca.yml` com os mesmos
+     comandos e limites que estavam no gate, troque o `quality-gate.yml` pelo modelo novo e mova o
+     ruleset (se houver) do check antigo para o check `decisao`.
 2. Mostre ao usuário o que mudou nos modelos e pergunte o que aplicar.
 3. Nunca sobrescreva `quality/baseline.json`, `quality/risk-paths.json`, `REVIEW.md` nem o bloco
    do `CLAUDE.md` sem confirmação: eles têm decisões do projeto.
