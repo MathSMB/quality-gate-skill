@@ -46,13 +46,16 @@ gh pr checks <número> --watch --interval 30
 ## Passo 3. Entender o que falhou
 
 ```bash
-# última execução do gate nesta branch
+# última execução do gate nesta branch (sem o gate, use o workflow testes ou seguranca)
 gh run list --branch <headRefName> --workflow quality-gate --limit 1 --json databaseId,conclusion,headSha
 # só os trechos de log que falharam
 gh run view <id> --log-failed
-# relatórios completos (catraca, cobertura, lint)
+# relatórios completos (catraca, cobertura, lint), juntados pelo job decisao
 gh run download <id> --name quality-reports --dir .quality-ci
 ```
+
+O comentário fixo do gate no PR tem uma tabela com cada verificação (estática, testes, segurança,
+intenção, catraca). Comece pelas que estão com ❌.
 
 Leia também os comentários:
 

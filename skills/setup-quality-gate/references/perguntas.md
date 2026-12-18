@@ -19,39 +19,30 @@ pronta e o motivo em uma frase. O objetivo é adaptar o gate ao projeto, não pr
 5. **O projeto vai ser entregue a um cliente ou mantido por outras pessoas?**
    Se sim, a regra de PR pequeno e a revisão do alto risco ficam mais importantes.
 
-## Rodada 2: testes
+## Rodada 2: testes e segurança
 
-6. **Quais são os fluxos principais que não podem quebrar?**
-   Até 5. Viram os primeiros testes end-to-end. Proponha a partir das rotas e telas encontradas.
-7. **Quais rotas da API são públicas de propósito?**
-   Proponha a lista a partir do código (login, cadastro, health check). Todo o resto vai exigir
-   login no teste de autorização.
-8. **O mínimo de 80% de cobertura nas linhas novas serve?**
-   Projeto muito no começo ou cheio de código de tela pode começar com 70%.
-9. **Quer começar os testes end-to-end agora ou depois?**
-   Eles pedem mais trabalho e atenção humana. Se for depois, o job e2e fica instalado só avisando.
+Faça aqui as perguntas de `../testes/references/perguntas.md` e de
+`../seguranca/references/perguntas.md` que a análise não respondeu (fluxos principais, mínimos de
+cobertura e mutação, e2e agora ou depois, rotas públicas, revisão de segurança por IA).
 
 ## Rodada 3: operação
 
-10. **Quem revisa os PRs de alto risco e a amostragem semanal?**
+6. **Quem revisa os PRs de alto risco e a amostragem semanal?**
    Normalmente o próprio usuário. Se houver mais alguém, anote para o CODEOWNERS futuro.
-11. **Tem deploy automático quando algo entra na branch principal?**
+7. **Tem deploy automático quando algo entra na branch principal?**
     Se sim, avise: merge feito pelo robô com o token automático do GitHub não dispara outros
     workflows. O deploy precisa ser disparado também pelo `workflow_run` do `auto-merge`.
-12. **Quer ligar a revisão de segurança por IA no CI?**
-    Ela usa a chave de API da Anthropic do usuário e tem custo por PR. Padrão: deixar desligada e
-    ligar depois.
-13. **Alguma regra do time que o revisor deve cobrar?**
+8. **Alguma regra do time que o revisor deve cobrar?**
     Vai para a seção "Regras específicas do projeto" do `REVIEW.md`.
 
 ## Rodada 4: intenção (RFC/ADR)
 
-14. **Onde ficam os RFCs e ADRs do projeto?**
+9. **Onde ficam os RFCs e ADRs do projeto?**
     Procure antes (`docs/adr`, `docs/rfc`, `adr/`, `.spec/`). Essas pastas entram em alto risco:
     documento de decisão só entra com o usuário aprovando.
-15. **O campo `RFC/ADR:` deve ser obrigatório em todo PR?**
+10. **O campo `RFC/ADR:` deve ser obrigatório em todo PR?**
     Padrão: não (`exigirCampo: false`). Sem o campo, a conferência só não roda.
-16. **Vai usar chave da API ou a assinatura do Claude na conferência?**
+11. **Vai usar chave da API ou a assinatura do Claude na conferência?**
     Assinatura: `CLAUDE_CODE_OAUTH_TOKEN`, gerado com `claude setup-token`. Padrão: a assinatura,
     se o usuário tiver plano Pro, Max ou superior.
 
