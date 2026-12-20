@@ -1,5 +1,13 @@
 # quality-gate-skill
 
+> **Este repositório foi arquivado.** O quality gate agora vive na [Forja](https://github.com/MathSMB/forja),
+> no bloco 1 (`setup-quality-gate`, `testes`, `seguranca`, `babysit-pr` e `registrar-aprendizado`),
+> já com a camada de intenção RFC/ADR e a separação entre verificações e decisão.
+>
+> Para instalar: `npx github:MathSMB/forja init --blocos qualidade`
+>
+> Projetos que já usam o gate: troque `skillRepo` para `MathSMB/forja` em `quality/gate.config.json`.
+
 Skills para o Claude Code que instalam, em qualquer repositório do GitHub, um quality gate com
 merge automático por risco:
 
